@@ -15,8 +15,8 @@ no GitHub e deploy no Render no fim.
 - [x] PWA: manifest, service worker e ícones gerados sem dependência
 - [x] Testes, typecheck, build e smoke test no terminal
 - [x] TASK.md com evidências
-- [ ] Push no repositório público do GitHub
-- [ ] Deploy no Render
+- [x] Push no repositório público do GitHub
+- [ ] Deploy no Render (bloqueado: sem credencial/API key do Render nesta máquina)
 
 ## Log
 
@@ -35,13 +35,16 @@ no GitHub e deploy no Render no fim.
   - `/painel` → 200 text/html (fallback de rota do SPA).
   - HTML servido referencia `assets/index-BFx_m1Kh.js` (mesmo hash do build).
 - Testes automatizados cobrem: CNS definitivo com sufixo `000`, caso de DV 10 com soma +2 e sufixo `001` (`100000000060018`), CNS provisório (7/8/9), rejeição de 16 dígitos/zeros/inicial 5, CPF, datas (futuro, 29/02 inválido, 1900+), normalização, 200/400/404/422 da API e headers de segurança.
+- GitHub: `gh repo create meu-cartao-sus --public --source=. --remote=origin --push` → `https://github.com/wendziin/meu-cartao-sus`, `* [new branch] HEAD -> main`, exit 0.
+- Verificação remota: `gh repo view --json visibility,url` → `"visibility":"PUBLIC"`; `git ls-remote --heads origin` → `d4428835a76f45dc44ca740d3eb3fac5f3a9aacb refs/heads/main` = `git rev-parse HEAD`, ou seja, commit local e remoto idênticos.
+- `command -v render` → vazio; `env | grep -i render` → nada; `ls ~/.config/render ~/.render` → nada. Sem credencial do Render para deploy por CLI/API.
 
 ## Unverified / Pending
 - **Interface visual**: NÃO conferida em navegador — não há Chrome disponível nesta máquina. Layout, responsividade e contraste foram implementados mas não vistos.
 - **Export PNG (`html-to-image`)**: não executado; depende de navegador.
 - **Instalação PWA / service worker**: não testados em dispositivo; manifest e SW válidos por inspeção, instalabilidade Lighthouse não medida.
-- **Deploy Render**: pendente.
-- Push GitHub: pendente.
+- **Deploy Render**: NÃO executado. Não há CLI, API key nem configuração do Render no ambiente do Termux; só é possível criar o serviço pela dashboard do Render (ou com `RENDER_API_KEY`, que não existe aqui).
+- Push GitHub: concluído e verificado (ver Log).
 
 ## Errors & Fixes
 | Error | Cause | Fix | Evidence |
@@ -54,7 +57,8 @@ no GitHub e deploy no Render no fim.
 | Primeiro `npm run build` estourou 300 s | comando combinado (ícones + build + `file`) sem diagnóstico | etapas separadas; build real leva ~4 s | `built in 4.20s`, exit 0 |
 
 ## Current State
-Implementado e verificado por terminal: validadores, API, build de produção, serving dos
-estáticos e PWA assets. 34 testes passando, typecheck limpo, smoke test HTTP completo.
-Falta push no GitHub, deploy no Render, e a verificação visual/PNG/PWA em navegador
-(impossível nesta máquina).
+App completo, testado por terminal e publicado: 34 testes passando, typecheck limpo, build de
+produção em ~4 s, API e estáticos respondendo, PWA com manifest/SW/ícones, repositório público em
+https://github.com/wendziin/meu-cartao-sus. Falta somente o deploy no Render, que exige uma
+credencial do Render (ou o clique no link de Blueprint do README), e a verificação visual/PNG/PWA
+em navegador, impossível nesta máquina.

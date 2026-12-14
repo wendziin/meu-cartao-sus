@@ -93,6 +93,8 @@ render.yaml     blueprint de deploy
 
 ## Deploy no Render
 
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/wendziin/meu-cartao-sus)
+
 1. Suba o repositório no GitHub.
 2. No Render: **New → Blueprint**, escolha o repositório e aplique o `render.yaml`
    (ou **New → Web Service** com build `npm install && npm run build`, start `npm start`).

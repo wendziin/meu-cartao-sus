@@ -58,13 +58,16 @@ no GitHub e deploy no Render no fim.
 - `POST /api/background` com a chave do `.env` → `{"ok":false,"error":"Sua chave do Gemini não tem cota para gerar imagens (limite 0 no plano gratuito)..."}` HTTP 429 em 1,20 s.
 - Teste direto nos 4 modelos (`gemini-3.1-flash-image`, `gemini-nano-banana-2.1`, `gemini-2.5-flash-image`, `gemini-3.1-flash-lite-image`) → todos HTTP 429 em ~0,4 s; mensagem do Google: `generate_content_free_tier_input_token_count, limit: 0`.
 - Conclusão: chave válida (não dá 401), mas sem cota de imagens no plano gratuito.
+- Commit `e70a841` + `git push origin HEAD:main` → `3bb3a0b..e70a841`, `git ls-remote` = `git rev-parse HEAD` = `e70a8415b0e884b040bd7cc219140868d544aa60`.
+- Deploy conferido em https://meu-cartao-sus.onrender.com/: HTML servindo `assets/index-BFzfB5z5.js` (mesmo hash do build local), `GET /api/health` → 200, `POST /api/background` → 503 `{"ok":false,"error":"Geração por IA não configurada: defina GEMINI_API_KEY no servidor."}` — ou seja, a versão nova está no ar e falta só cadastrar a variável no painel do Render.
 
 ## Unverified / Pending
 - **Interface visual**: NÃO conferida em navegador — não há Chrome disponível nesta máquina. Tema personalizado, seleção de fonte/cor, véu e painel de IA implementados mas não vistos renderizados.
 - **Export PNG (`html-to-image`) com foto de fundo**: não executado; depende de navegador.
 - **Geração de fundo real (imagem voltando do Gemini)**: NÃO concluída — a API responde 429 por falta de cota na chave. O caminho de erro (429) foi verificado; o caminho de sucesso não.
 - **Instalação PWA / service worker**: não testados em dispositivo.
-- **Deploy atualizado**: `render.yaml` agora documenta `GEMINI_API_KEY`; a variável precisa ser cadastrada no painel do Render (o `.env` não vai para o repositório).
+- **Deploy atualizado**: versão nova publicada e conferida; falta cadastrar `GEMINI_API_KEY` em Environment no Render (evidência: `/api/background` → 503 lá).
+- **Cota da chave Gemini**: 429 com `limit: 0` em todos os modelos de imagem — precisa ativar faturamento no Google AI Studio ou usar outra chave.
 
 ## Errors & Fixes
 | Error | Cause | Fix | Evidence |

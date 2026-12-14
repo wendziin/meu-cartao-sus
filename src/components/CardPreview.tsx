@@ -1,29 +1,78 @@
 import type { CSSProperties, Ref } from 'react';
 import { formatBirthDate, formatCpfDisplay, formatCns } from '../../shared/validators';
 import type { CardData } from '../../shared/validators';
+import { itfBars } from '../../shared/barcode';
 import { fontStack, type FontId } from '../lib/fonts';
 import { FALLBACK_PALETTE, type ImagePalette } from '../lib/palette';
-import type { ThemeId } from '../lib/themes';
+import { OFFICIAL_ACCENT, OFFICIAL_INK, type CardFace, type ThemeId } from '../lib/themes';
 
 interface CardPreviewProps {
   card: CardData;
   theme: ThemeId;
+  face?: CardFace;
   photo?: string | null;
   veil?: number;
   palette?: ImagePalette | null;
   font?: FontId;
   ink?: string | null;
+  accent?: string | null;
   cardRef?: Ref<HTMLElement>;
+}
+
+function SusCross({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 48 48" role="presentation" aria-hidden="true">
+      <path d="M18 0h12v18h18v12H30v18H18V30H0V18h18z" fill="currentColor" />
+    </svg>
+  );
+}
+
+function SusLogo({ compact = false }: { compact?: boolean }) {
+  return (
+    <div className={`sus-logo${compact ? ' sus-logo--compact' : ''}`}>
+      <span className="sus-logo__cross">
+        <SusCross />
+      </span>
+      <span className="sus-logo__text">
+        <strong className="sus-logo__word">SUS</strong>
+        <span className="sus-logo__sub">
+          Sistema Único
+          <br />
+          de Saúde
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function SusBarcode({ digits }: { digits: string }) {
+  const { bars, modules } = itfBars(digits);
+  if (!bars.length) return <span className="sus-barcode sus-barcode--empty" aria-hidden="true" />;
+  return (
+    <svg
+      className="sus-barcode"
+      viewBox={`0 0 ${modules} 48`}
+      preserveAspectRatio="none"
+      role="presentation"
+      aria-hidden="true"
+    >
+      {bars.map((bar) => (
+        <rect key={bar.x} x={bar.x} y={0} width={bar.width} height={48} fill="#111827" />
+      ))}
+    </svg>
+  );
 }
 
 export function CardPreview({
   card,
   theme,
+  face = 'frente',
   photo,
   veil = 0.3,
   palette,
   font,
   ink,
+  accent,
   cardRef,
 }: CardPreviewProps) {
   const name = card.fullName || 'Seu nome completo';
@@ -34,31 +83,143 @@ export function CardPreview({
   const place = card.city ? `${card.city}${card.state ? ` / ${card.state}` : ''}` : 'Município / UF';
   const cns = card.cns ? formatCns(card.cns) : '000 0000 0000 0000';
 
+  const official = theme === 'oficial';
   const custom = theme === 'personalizado';
   const active = custom ? (palette ?? FALLBACK_PALETTE) : null;
   const customInk = ink ?? active?.ink ?? null;
+  const officialInk = ink ?? palette?.ink ?? OFFICIAL_INK;
+  const officialAccent = accent ?? palette?.accent ?? OFFICIAL_ACCENT;
 
   const className = [
     'card',
     `card--${theme}`,
     photo ? 'card--photo' : '',
-    customInk ? 'has-ink' : '',
+    official || customInk ? 'has-ink' : '',
     font && font !== 'classica' ? 'has-font' : '',
   ]
     .filter(Boolean)
     .join(' ');
 
   const style = {
-    ...(active
+    ...(custom && active
       ? {
-          '--card-accent': active.accent,
+          '--card-accent': accent ?? active.accent,
           '--card-accent-soft': active.soft,
           '--card-veil-rgb': photo ? active.veilRgb : '120, 130, 148',
         }
       : {}),
-    ...(customInk ? { '--card-ink': customInk } : {}),
+    ...(official
+      ? {
+          '--card-accent': officialAccent,
+          '--card-accent-soft': palette?.soft ?? 'rgba(224, 35, 111, 0.16)',
+          '--card-ink': officialInk,
+          '--card-veil-rgb': photo ? (palette?.veilRgb ?? '250, 250, 255') : '250, 250, 255',
+        }
+      : {}),
+    ...(customInk && !official ? { '--card-ink': customInk } : {}),
     ...(font ? { '--card-font': fontStack(font) } : {}),
   } as CSSProperties;
+
+  if (official) {
+    const back = face === 'verso';
+    const officialVeil = back ? Math.max(veil, 0.55) : veil;
+    return (
+      <article
+        className={className}
+        ref={cardRef}
+        style={style}
+        aria-label={`Prévia do cartão do SUS — ${back ? 'verso' : 'frente'}`}
+      >
+        {photo && (
+          <div className="card__photo" aria-hidden="true">
+            <div className="card__photo-img" style={{ backgroundImage: `url(${photo})` }} />
+            <div
+              className="card__veil"
+              style={{ backgroundColor: `rgba(var(--card-veil-rgb), ${officialVeil})` }}
+            />
+          </div>
+        )}
+
+        {back ? (
+          <div className="sus-back">
+            <div className="sus-back__band">
+              <strong>Sistema Único de Saúde</strong>
+              <span className="sus-band__mark">
+                <SusCross />
+                <span>SUS</span>
+              </span>
+            </div>
+
+            <div className="sus-back__panel">
+              <div className="sus-back__line">
+                <span className="sus-back__label">Nome do beneficiário</span>
+                <strong className={`sus-back__name${card.fullName ? '' : ' is-empty'}`}>
+                  {name}
+                </strong>
+              </div>
+
+              <div className="sus-back__row sus-back__row--two">
+                <div>
+                  <span className="sus-back__label">Filiação (mãe)</span>
+                  <span className={`sus-back__value${card.motherName ? '' : ' is-empty'}`}>
+                    {mother}
+                  </span>
+                </div>
+                <div>
+                  <span className="sus-back__label">Município / UF</span>
+                  <span className={`sus-back__value${card.city ? '' : ' is-empty'}`}>{place}</span>
+                </div>
+              </div>
+
+              <div className="sus-back__row">
+                <div>
+                  <span className="sus-back__label">Data de nasc.</span>
+                  <span className={`sus-back__value${card.birthDate ? '' : ' is-empty'}`}>
+                    {birth}
+                  </span>
+                </div>
+                <div>
+                  <span className="sus-back__label">Sexo</span>
+                  <span className={`sus-back__value${card.sex ? '' : ' is-empty'}`}>{sex}</span>
+                </div>
+                <div>
+                  <span className="sus-back__label">CPF</span>
+                  <span className={`sus-back__value mono${card.cpf ? '' : ' is-empty'}`}>{cpf}</span>
+                </div>
+              </div>
+
+              <div className="sus-back__cns">
+                <span className={`sus-back__cns-number${card.cns ? '' : ' is-empty'}`}>{cns}</span>
+                <SusBarcode digits={card.cns} />
+              </div>
+
+              <div className="sus-back__foot">
+                <span className="sus-back__pill">Disque Saúde 136</span>
+                <p className="sus-back__legal">
+                  Este cartão é de uso pessoal e intransferível; em caso de roubo ou perda,
+                  comunicar ao Disque Saúde.{' '}
+                  <strong>Válido em todo território nacional.</strong>
+                </p>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="sus-front">
+            <div className="sus-front__band">
+              <span>Cartão do Usuário</span>
+            </div>
+            <div className="sus-front__body">
+              <SusLogo />
+              <div className="sus-front__titles">
+                <h2>Cartão Nacional de Saúde</h2>
+                <span className="sus-front__note">*Documento não oficial</span>
+              </div>
+            </div>
+          </div>
+        )}
+      </article>
+    );
+  }
 
   const showBody = !(custom && !photo);
 

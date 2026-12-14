@@ -1,6 +1,6 @@
 import { EMPTY_CARD, type CardData } from '../../shared/validators';
 import { DEFAULT_FONT, type FontId } from './fonts';
-import { DEFAULT_THEME, type ThemeId } from './themes';
+import { DEFAULT_THEME, type CardFace, type ThemeId } from './themes';
 
 const KEY = 'meu-cartao-sus:v1';
 const PHOTO_KEY = 'meu-cartao-sus:photo:v1';
@@ -10,20 +10,29 @@ export const DEFAULT_VEIL = 0.32;
 export interface SavedState {
   card: CardData;
   theme: ThemeId;
+  /** false = o usuário nunca escolheu tema, então vale o padrão novo */
+  themeChosen: boolean;
+  /** face visível no tema Cartão SUS */
+  face: CardFace;
   /** opacidade da camada de véu sobre a imagem escolhida (0–0.85) */
   veil: number;
   font: FontId;
-  /** cor escolhida para textos e logo; null = automática (tema ou imagem) */
+  /** cor escolhida para textos; null = automática (tema ou imagem) */
   ink: string | null;
+  /** cor escolhida para a faixa e o logo do SUS; null = automática (imagem ou padrão) */
+  accent: string | null;
 }
 
 export function loadState(): SavedState {
   const fallback: SavedState = {
     card: EMPTY_CARD,
     theme: DEFAULT_THEME,
+    themeChosen: false,
+    face: 'frente',
     veil: DEFAULT_VEIL,
     font: DEFAULT_FONT,
     ink: null,
+    accent: null,
   };
   if (typeof localStorage === 'undefined') return fallback;
   try {
@@ -31,12 +40,16 @@ export function loadState(): SavedState {
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<SavedState>;
     const veil = typeof parsed.veil === 'number' ? Math.min(0.85, Math.max(0, parsed.veil)) : DEFAULT_VEIL;
+    const themeChosen = parsed.themeChosen === true;
     return {
       card: { ...EMPTY_CARD, ...(parsed.card ?? {}) },
-      theme: (parsed.theme as ThemeId) ?? DEFAULT_THEME,
+      theme: themeChosen ? ((parsed.theme as ThemeId) ?? DEFAULT_THEME) : DEFAULT_THEME,
+      themeChosen,
+      face: parsed.face === 'verso' ? 'verso' : 'frente',
       veil,
       font: (parsed.font as FontId) ?? DEFAULT_FONT,
       ink: typeof parsed.ink === 'string' ? parsed.ink : null,
+      accent: typeof parsed.accent === 'string' ? parsed.accent : null,
     };
   } catch {
     return fallback;

@@ -1,4 +1,10 @@
-export type ThemeId = 'oceano' | 'aurora' | 'meianoite' | 'personalizado';
+export type ThemeId = 'oficial' | 'oceano' | 'aurora' | 'meianoite' | 'personalizado';
+
+export type CardFace = 'frente' | 'verso';
+
+/** cor da faixa e do logo quando nenhuma imagem define a paleta */
+export const OFFICIAL_ACCENT = '#e0236f';
+export const OFFICIAL_INK = '#2b3346';
 
 export interface CardTheme {
   id: ThemeId;
@@ -8,6 +14,12 @@ export interface CardTheme {
 }
 
 export const THEMES: CardTheme[] = [
+  {
+    id: 'oficial',
+    label: 'Cartão SUS',
+    description: 'Frente e verso, estilo cartão',
+    swatch: 'linear-gradient(135deg, #ffd9e8 0%, #e0236f 55%, #ffb3d1 100%)',
+  },
   {
     id: 'oceano',
     label: 'Oceano',
@@ -34,4 +46,4 @@ export const THEMES: CardTheme[] = [
   },
 ];
 
-export const DEFAULT_THEME: ThemeId = 'oceano';
+export const DEFAULT_THEME: ThemeId = 'oficial';

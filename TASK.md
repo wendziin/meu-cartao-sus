@@ -1,5 +1,5 @@
 # TASK: Meu Cartão SUS — webapp instalável de cartão personalizado
-> Created: 2026-12-14 | Updated: 2026-12-14 18:00
+> Created: 2026-12-14 | Updated: 2026-12-14 18:35
 
 ## Goal
 Criar um webapp instalável (PWA) com design elegante para montar um cartão do SUS
@@ -20,6 +20,8 @@ no GitHub e deploy no Render no fim.
 - [x] Tema "Sua imagem": foto do usuário como fundo, paleta extraída da imagem
 - [x] Fonte e cor de texto/logo escolhidas pelo usuário
 - [x] Geração de fundo por IA (Gemini) via servidor, com `GEMINI_API_KEY`
+- [x] Tema "Cartão SUS" no modelo enviado: frente (faixa, logo, título) e verso (painel branco, dados, código de barras ITF)
+- [x] Cor personalizável da faixa/logo (`accent`) e dos textos (`ink`)
 - [ ] Verificação visual em navegador (sem Chrome na máquina)
 - [ ] Chave do Gemini tem cota 0 para imagens: precisa ativar faturamento
 
@@ -61,8 +63,22 @@ no GitHub e deploy no Render no fim.
 - Commit `e70a841` + `git push origin HEAD:main` → `3bb3a0b..e70a841`, `git ls-remote` = `git rev-parse HEAD` = `e70a8415b0e884b040bd7cc219140868d544aa60`.
 - Deploy conferido em https://meu-cartao-sus.onrender.com/: HTML servindo `assets/index-BFzfB5z5.js` (mesmo hash do build local), `GET /api/health` → 200, `POST /api/background` → 503 `{"ok":false,"error":"Geração por IA não configurada: defina GEMINI_API_KEY no servidor."}` — ou seja, a versão nova está no ar e falta só cadastrar a variável no painel do Render.
 
+#### Modelo oficial do cartão, frente/verso (14/12, 18:20–18:35)
+- Referências: pin `https://pin.it/2N7QCUw3H` (resolvido para `pinterest.com/pin/887068457872132055`, imagem `i.pinimg.com/1200x/58/c6/2b/...jpg`, cartão oficial verde/amarelo) e mockup `cdn.awsli.com.br/.../princesas-mockup-iqsvja.jpg` (cartão personalizado rosa com frente + verso).
+- `shared/barcode.ts`: codificador Interleaved 2 of 5 (`itfModules`, `itfBars`) usado no código de barras do verso.
+- `src/lib/themes.ts`: tema `oficial` ("Cartão SUS") como padrão, tipo `CardFace`, `OFFICIAL_ACCENT`/`OFFICIAL_INK`.
+- `src/lib/storage.ts`: `SavedState` ganhou `face`, `accent` e `themeChosen` (estado antigo sem `themeChosen` cai no tema novo sem perder os dados).
+- `src/components/CardPreview.tsx`: frente com faixa vertical "Cartão do Usuário", logo SUS (cruz + SUS + Sistema Único de Saúde), título e "*Documento não oficial"; verso com tarja "Sistema Único de Saúde", painel branco (nome, filiação, município/UF, nascimento, sexo, CPF), CNS e código de barras, "Disque Saúde 136" e aviso legal; imagem do usuário continua servindo de fundo.
+- `src/App.tsx`: seletor Frente/Verso e dois seletores de cor (faixa/logo e textos) com "Automática".
+- `src/styles.css`: bloco `.card--oficial` (fundo derivado do `--card-accent` via `color-mix`), `.sus-*` e `.face-picker`.
+- `node node_modules/typescript/bin/tsc --noEmit` → sem saída, exit 0.
+- `node node_modules/vitest/vitest.mjs run` → 4 arquivos, "Tests 47 passed (47)", exit 0 (novos: 6 de código de barras, 5 de render da frente/verso e das cores escolhidas).
+- `node node_modules/vite/bin/vite.js build` → "50 modules transformed", `dist/assets/index-Do9IZaFW.js 257.37 kB │ gzip 80.78 kB`, "built in 4.99s", exit 0.
+- Smoke com `PORT=3105 node node_modules/tsx/dist/cli.mjs server/index.ts`: `/api/health` → 200; `/` referencia `assets/index-Do9IZaFW.js` (mesmo hash do build); `grep -c "Cartão do Usuário"` no bundle → 1; `grep -c "Disque Saúde 136"` → 1; asset do bundle → 200.
+
 ## Unverified / Pending
-- **Interface visual**: NÃO conferida em navegador — não há Chrome disponível nesta máquina. Tema personalizado, seleção de fonte/cor, véu e painel de IA implementados mas não vistos renderizados.
+- **Interface visual**: NÃO conferida em navegador — não há Chrome disponível nesta máquina. Tema personalizado, seleção de fonte/cor, véu, painel de IA e o novo cartão frente/verso estão implementados mas não vistos renderizados; o HTML foi checado por teste de render (sem CSS aplicado), então proporções/legibilidade do verso não estão confirmadas.
+- **Impressão em tamanho real das duas faces**: cada face é exportada separadamente (PNG/imprimir usa a face visível); imprimir frente e verso na mesma folha não foi testado.
 - **Export PNG (`html-to-image`) com foto de fundo**: não executado; depende de navegador.
 - **Geração de fundo real (imagem voltando do Gemini)**: NÃO concluída — a API responde 429 por falta de cota na chave. O caminho de erro (429) foi verificado; o caminho de sucesso não.
 - **Instalação PWA / service worker**: não testados em dispositivo.
@@ -81,9 +97,10 @@ no GitHub e deploy no Render no fim.
 | `TS2459 DEFAULT_THEME/DEFAULT_FONT não exportados` | App importava constantes de `storage` | importar de `themes.ts`/`fonts.ts` | `tsc --noEmit` exit 0 |
 
 ## Current State
-App com três paletas fixas + tema **Sua imagem** (fundo, cores e fonte escolhidos), export PNG/PDF,
-validação CNS/CPF na API, PWA e geração de fundo por IA via servidor. Verificado por terminal:
-`tsc` exit 0, 36 testes passando, build exit 0, endpoints `/api/health`, `/api/validate`,
-`/api/background` respondendo (erro 429 correto por falta de cota na chave). Repositório público em
-https://github.com/wendziin/meu-cartao-sus. Não verificado: aparência em navegador, PNG com foto e
-uma geração de imagem bem-sucedida (a chave atual não tem cota para imagens).
+App com o tema padrão **Cartão SUS** (frente e verso no modelo enviado, com faixa/logo/textos
+personalizáveis), três paletas fixas e o tema **Sua imagem** (fundo, cores e fonte escolhidos),
+export PNG/PDF, validação CNS/CPF na API, PWA e geração de fundo por IA via servidor. Verificado por
+terminal: `tsc` exit 0, 47 testes passando, build exit 0, `/api/health` 200 e `/api/background`
+respondendo (429 correto por falta de cota na chave). Repositório público em
+https://github.com/wendziin/meu-cartao-sus. Não verificado: aparência em navegador (sem Chrome),
+PNG com foto e uma geração de imagem bem-sucedida (a chave atual não tem cota para imagens).

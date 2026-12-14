@@ -617,6 +617,294 @@ ul {
   opacity: 0.55;
 }
 
+/* ---------- Cartão SUS: frente e verso ---------- */
+.card--oficial {
+  --card-veil-rgb: 250, 250, 255;
+  background: linear-gradient(135deg, #fde8f1 0%, #ffffff 46%, #f6c9dd 100%);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--card-accent) 16%, #ffffff) 0%,
+    #ffffff 48%,
+    color-mix(in srgb, var(--card-accent) 34%, #ffffff) 100%
+  );
+  color: var(--card-ink, #2b3346);
+}
+
+/* faixa lateral e tarja do verso usam a cor escolhida */
+.card--oficial .sus-front__band,
+.card--oficial .sus-back__band {
+  background: var(--card-accent);
+}
+
+.card--oficial::before,
+.card--oficial .card__pattern,
+.card--oficial .card__shine {
+  display: none;
+}
+
+.sus-front {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  height: 100%;
+}
+
+.sus-front__band {
+  flex: none;
+  width: 9cqw;
+  background: var(--card-accent);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sus-front__band span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 2.1cqw;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.sus-front__body {
+  flex: 1;
+  min-width: 0;
+  padding: 5.2cqw 4.6cqw 4.6cqw 4.2cqw;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2.2cqw;
+}
+
+.sus-logo {
+  display: flex;
+  align-items: center;
+  gap: 1.8cqw;
+  color: var(--card-accent);
+}
+
+.sus-logo__cross {
+  flex: none;
+  width: 9.2cqw;
+  height: 9.2cqw;
+  transform: skewX(-6deg);
+}
+
+.sus-logo__cross svg {
+  width: 100%;
+  height: 100%;
+}
+
+.sus-logo__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4cqw;
+}
+
+.sus-logo__word {
+  font-size: 8.2cqw;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 0.86;
+  letter-spacing: -0.02em;
+}
+
+.sus-logo__sub {
+  font-size: 1.55cqw;
+  font-weight: 700;
+  line-height: 1.12;
+}
+
+.sus-front__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2cqw;
+}
+
+.sus-front__titles h2 {
+  margin: 0;
+  font-size: 4.3cqw;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.12;
+  color: var(--card-ink, #2b3346);
+}
+
+.sus-front__note {
+  font-size: 1.45cqw;
+  font-weight: 500;
+  opacity: 0.62;
+}
+
+.sus-back {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.sus-back__band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+  padding: 1.4cqw 4.2cqw;
+  background: var(--card-accent);
+  color: #fff;
+}
+
+.sus-back__band strong {
+  font-size: 3.9cqw;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+.sus-band__mark {
+  display: flex;
+  align-items: center;
+  gap: 0.9cqw;
+}
+
+.sus-band__mark svg {
+  width: 4cqw;
+  height: 4cqw;
+}
+
+.sus-band__mark span {
+  font-size: 4.1cqw;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: -0.02em;
+}
+
+.sus-back__panel {
+  flex: 1;
+  min-height: 0;
+  margin: 2.2cqw 3.2cqw 2.6cqw;
+  padding: 2.6cqw 3cqw;
+  border-radius: 2.4cqw;
+  background: #fff;
+  color: #111827;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1cqw;
+  box-shadow: 0 1.2cqw 2.6cqw rgba(15, 23, 42, 0.16);
+}
+
+.sus-back__label {
+  display: block;
+  font-size: 1.35cqw;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+
+.sus-back__line {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2cqw;
+}
+
+.sus-back__name {
+  font-size: 3.6cqw;
+  font-weight: 800;
+  line-height: 1.05;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sus-back__row {
+  display: flex;
+  gap: 3.4cqw;
+}
+
+.sus-back__row--two {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+}
+
+.sus-back__row > div {
+  min-width: 0;
+}
+
+.sus-back__value {
+  display: block;
+  font-size: 1.95cqw;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sus-back__cns {
+  margin-top: 0.3cqw;
+}
+
+.sus-back__cns-number {
+  display: block;
+  font-size: 4.1cqw;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.sus-barcode {
+  display: block;
+  width: 68%;
+  height: 4.4cqw;
+  margin-top: 0.5cqw;
+}
+
+.sus-barcode--empty {
+  height: 3.6cqw;
+  width: 62%;
+  margin-top: 0.5cqw;
+  background: repeating-linear-gradient(90deg, #111827 0 2px, transparent 2px 6px);
+  opacity: 0.22;
+}
+
+.sus-back__foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8cqw;
+}
+
+.sus-back__pill {
+  align-self: flex-start;
+  padding: 0.35cqw 1.5cqw;
+  border: 1px solid #111827;
+  border-radius: 999px;
+  font-size: 1.25cqw;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.sus-back__legal {
+  margin: 0;
+  font-size: 1.2cqw;
+  line-height: 1.28;
+  color: #374151;
+}
+
+.sus-back__legal strong {
+  text-transform: uppercase;
+  color: #111827;
+}
+
+.card--oficial .is-empty {
+  opacity: 0.4;
+}
+
 /* ---------- cor escolhida para textos e logo ---------- */
 .card.has-ink {
   color: var(--card-ink);
@@ -1013,6 +1301,40 @@ ul {
   flex-direction: column;
   min-width: 0;
   line-height: 1.25;
+}
+
+.face-picker {
+  display: flex;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.face-option {
+  flex: 1;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.face-option.is-active {
+  background: rgba(255, 255, 255, 0.11);
+  color: var(--text, #eef3ff);
+}
+
+.face-option:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .theme-option__text strong {

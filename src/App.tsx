@@ -22,7 +22,7 @@ import {
 } from './lib/storage';
 import { DEFAULT_FONT, FONTS } from './lib/fonts';
 import { paletteFromImage, type ImagePalette } from './lib/palette';
-import { DEFAULT_THEME, THEMES, type ThemeId } from './lib/themes';
+import { DEFAULT_THEME, OFFICIAL_ACCENT, THEMES, type CardFace, type ThemeId } from './lib/themes';
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -71,7 +71,7 @@ export function App() {
   const aiAbort = useRef<AbortController | null>(null);
   const cardRef = useRef<HTMLElement>(null);
 
-  const { card, theme, veil, font, ink } = saved;
+  const { card, theme, face, veil, font, ink, accent } = saved;
   const validation = useMemo(() => validateCard(card), [card]);
   const errorCount = Object.keys(validation.errors).length;
   const filledCount = (Object.keys(fieldIds) as (keyof CardData)[]).filter((key) =>
@@ -194,7 +194,7 @@ export function App() {
     try {
       const dataUrl = await downscaleImage(file);
       setPhoto(dataUrl);
-      setSaved((prev) => ({ ...prev, theme: 'personalizado' }));
+      setSaved((prev) => ({ ...prev, theme: 'personalizado', themeChosen: true }));
       const stored = savePhoto(dataUrl);
       setMessage(
         stored
@@ -220,7 +220,7 @@ export function App() {
       const raw = await generateBackground({ prompt: aiPrompt, signal: controller.signal });
       const dataUrl = await downscaleDataUrl(raw);
       setPhoto(dataUrl);
-      setSaved((prev) => ({ ...prev, theme: 'personalizado' }));
+      setSaved((prev) => ({ ...prev, theme: 'personalizado', themeChosen: true }));
       const stored = savePhoto(dataUrl);
       setAiMessage(
         stored
@@ -259,9 +259,12 @@ export function App() {
     setSaved({
       card: EMPTY_CARD,
       theme: DEFAULT_THEME,
+      themeChosen: false,
+      face: 'frente',
       veil: DEFAULT_VEIL,
       font: DEFAULT_FONT,
       ink: null,
+      accent: null,
     });
     setTouched(new Set());
     setMessage('Dados apagados deste aparelho.');
@@ -498,11 +501,13 @@ export function App() {
               <CardPreview
                 card={card}
                 theme={theme}
+                face={face}
                 photo={photo}
                 veil={veil}
                 palette={palette}
                 font={font}
                 ink={ink}
+                accent={accent}
                 cardRef={cardRef}
               />
               <div className={`check check--${serverCheck.state}`} role="status">
@@ -524,7 +529,9 @@ export function App() {
                     role="radio"
                     aria-checked={theme === item.id}
                     className={`theme-option ${theme === item.id ? 'is-active' : ''}`}
-                    onClick={() => setSaved((prev) => ({ ...prev, theme: item.id as ThemeId }))}
+                    onClick={() =>
+                      setSaved((prev) => ({ ...prev, theme: item.id as ThemeId, themeChosen: true }))
+                    }
                   >
                     <span
                       className="theme-option__swatch"
@@ -544,6 +551,23 @@ export function App() {
                   </button>
                 ))}
               </div>
+
+              {theme === 'oficial' && (
+                <div className="face-picker" role="radiogroup" aria-label="Face do cartão">
+                  {(['frente', 'verso'] as CardFace[]).map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      role="radio"
+                      aria-checked={face === item}
+                      className={`face-option ${face === item ? 'is-active' : ''}`}
+                      onClick={() => setSaved((prev) => ({ ...prev, face: item }))}
+                    >
+                      {item === 'frente' ? 'Frente' : 'Verso'}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <div className="text-panel">
                 <div className="photo-panel__head">
@@ -570,14 +594,35 @@ export function App() {
                 </div>
                 <div className="ink-row">
                   <label className="ink-pick">
-                    <span>Cor do texto e do logo</span>
+                    <span>Cor da faixa e do logo</span>
+                    <input
+                      type="color"
+                      value={accent ?? palette?.accent ?? OFFICIAL_ACCENT}
+                      onChange={(e) =>
+                        setSaved((prev) => ({ ...prev, accent: e.target.value }))
+                      }
+                      aria-label="Cor da faixa e do logo"
+                    />
+                  </label>
+                  <button
+                    className="btn btn--quiet btn--sm"
+                    type="button"
+                    disabled={!accent}
+                    onClick={() => setSaved((prev) => ({ ...prev, accent: null }))}
+                  >
+                    Automática
+                  </button>
+                </div>
+                <div className="ink-row">
+                  <label className="ink-pick">
+                    <span>Cor dos textos</span>
                     <input
                       type="color"
                       value={ink ?? palette?.ink ?? '#f8fbff'}
                       onChange={(e) =>
                         setSaved((prev) => ({ ...prev, ink: e.target.value }))
                       }
-                      aria-label="Cor do texto e do logo"
+                      aria-label="Cor dos textos"
                     />
                   </label>
                   <button

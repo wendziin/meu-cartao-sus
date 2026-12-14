@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { validateCard, validateCns } from '../shared/validators';
+import { GeminiError, geminiApiKey, generateBackground } from './gemini';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const clientDist = path.resolve(here, '..', 'dist');
@@ -11,6 +12,10 @@ const clientDist = path.resolve(here, '..', 'dist');
 export interface AppOptions {
   serveStatic?: boolean;
 }
+
+const backgroundSchema = z.object({
+  prompt: z.string().trim().min(3, 'Descreva o fundo.').max(500),
+});
 
 const cardSchema = z.object({
   fullName: z.string().max(160).optional(),
@@ -102,6 +107,66 @@ export function createApp(options: AppOptions = {}) {
       card: result.card,
       cns: { type: cns.type, formatted: result.card.cns.replace(/(\d{3})(\d{4})(\d{4})(\d{4})/, '$1 $2 $3 $4') },
     });
+  });
+
+  /* Geração de fundo por IA: limite bem menor, cada imagem custa cota da chave. */
+  app.post('/api/background', rateLimit(6, 10 * 60_000), async (req, res) => {
+    const apiKey = geminiApiKey();
+    if (!apiKey) {
+      res.status(503).json({
+        ok: false,
+        error: 'Geração por IA não configurada: defina GEMINI_API_KEY no servidor.',
+      });
+      return;
+    }
+
+    const parsed = backgroundSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({
+        ok: false,
+        error: parsed.error.issues[0]?.message ?? 'Descreva o fundo desejado.',
+      });
+      return;
+    }
+
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 75_000);
+    const abort = () => {
+      if (!res.writableEnded) controller.abort();
+    };
+    res.on('close', abort);
+    try {
+      const { dataUrl, model } = await generateBackground({
+        apiKey,
+        prompt: parsed.data.prompt,
+        signal: controller.signal,
+      });
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ ok: true, image: dataUrl, model });
+    } catch (error) {
+      if (res.writableEnded) return;
+      if (controller.signal.aborted) {
+        res.status(504).json({
+          ok: false,
+          error: timedOut
+            ? 'O Gemini demorou demais para responder. Tente de novo.'
+            : 'Geração cancelada.',
+        });
+        return;
+      }
+      const failure =
+        error instanceof GeminiError
+          ? error
+          : new GeminiError('Falha ao falar com o Gemini.', 502);
+      res.status(failure.status).json({ ok: false, error: failure.message });
+    } finally {
+      clearTimeout(timer);
+      res.off('close', abort);
+    }
   });
 
   app.use('/api', (_req, res) => {

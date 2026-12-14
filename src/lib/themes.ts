@@ -1,4 +1,4 @@
-export type ThemeId = 'oceano' | 'aurora' | 'meianoite';
+export type ThemeId = 'oceano' | 'aurora' | 'meianoite' | 'personalizado';
 
 export interface CardTheme {
   id: ThemeId;
@@ -25,6 +25,12 @@ export const THEMES: CardTheme[] = [
     label: 'Meia-noite',
     description: 'Grafite com dourado',
     swatch: 'linear-gradient(135deg, #101828 0%, #1f2937 55%, #a16207 100%)',
+  },
+  {
+    id: 'personalizado',
+    label: 'Sua imagem',
+    description: 'Cores tiradas da foto',
+    swatch: 'linear-gradient(135deg, #cbd5e1 0%, #7c8ba1 55%, #1f2937 100%)',
   },
 ];
 

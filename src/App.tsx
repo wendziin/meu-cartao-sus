@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   EMPTY_CARD,
   UFS,
@@ -9,7 +9,19 @@ import {
 } from '../shared/validators';
 import { CardPreview } from './components/CardPreview';
 import { Field } from './components/Field';
-import { clearState, loadState, saveState } from './lib/storage';
+import { GeminiError, PROMPT_EXAMPLES, generateBackground } from './lib/gemini';
+import { downscaleDataUrl, downscaleImage } from './lib/image';
+import {
+  DEFAULT_VEIL,
+  clearPhoto,
+  clearState,
+  loadPhoto,
+  loadState,
+  savePhoto,
+  saveState,
+} from './lib/storage';
+import { DEFAULT_FONT, FONTS } from './lib/fonts';
+import { paletteFromImage, type ImagePalette } from './lib/palette';
 import { DEFAULT_THEME, THEMES, type ThemeId } from './lib/themes';
 
 interface InstallPromptEvent extends Event {
@@ -51,9 +63,15 @@ export function App() {
   const [message, setMessage] = useState('');
   const [serverCheck, setServerCheck] = useState<ServerCheck>({ state: 'idle' });
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
+  const [photo, setPhoto] = useState<string | null>(() => loadPhoto());
+  const [palette, setPalette] = useState<ImagePalette | null>(null);
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiMessage, setAiMessage] = useState('');
+  const aiAbort = useRef<AbortController | null>(null);
   const cardRef = useRef<HTMLElement>(null);
 
-  const { card, theme } = saved;
+  const { card, theme, veil, font, ink } = saved;
   const validation = useMemo(() => validateCard(card), [card]);
   const errorCount = Object.keys(validation.errors).length;
   const filledCount = (Object.keys(fieldIds) as (keyof CardData)[]).filter((key) =>
@@ -63,6 +81,24 @@ export function App() {
   useEffect(() => {
     saveState(saved);
   }, [saved]);
+
+  useEffect(() => {
+    if (!photo) {
+      setPalette(null);
+      return;
+    }
+    let cancelled = false;
+    paletteFromImage(photo)
+      .then((result) => {
+        if (!cancelled) setPalette(result);
+      })
+      .catch(() => {
+        if (!cancelled) setPalette(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [photo]);
 
   useEffect(() => {
     const onPrompt = (event: Event) => {
@@ -147,10 +183,86 @@ export function App() {
     await downloadPng();
   }
 
+  async function handlePhoto(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setMessage('Escolha um arquivo de imagem (JPG, PNG ou WebP).');
+      return;
+    }
+    try {
+      const dataUrl = await downscaleImage(file);
+      setPhoto(dataUrl);
+      setSaved((prev) => ({ ...prev, theme: 'personalizado' }));
+      const stored = savePhoto(dataUrl);
+      setMessage(
+        stored
+          ? 'Imagem aplicada: fundo e cores do cartão vieram dela.'
+          : 'Imagem aplicada, mas não coube no armazenamento deste aparelho.',
+      );
+    } catch {
+      setMessage('Não foi possível ler essa imagem. Tente um JPG ou PNG.');
+    }
+  }
+
+  async function handleGenerate() {
+    if (aiBusy) return;
+    if (aiPrompt.trim().length < 3) {
+      setAiMessage('Descreva o fundo que você quer (pelo menos 3 letras).');
+      return;
+    }
+    const controller = new AbortController();
+    aiAbort.current = controller;
+    setAiBusy(true);
+    setAiMessage('Gerando no Gemini… isso leva alguns segundos.');
+    try {
+      const raw = await generateBackground({ prompt: aiPrompt, signal: controller.signal });
+      const dataUrl = await downscaleDataUrl(raw);
+      setPhoto(dataUrl);
+      setSaved((prev) => ({ ...prev, theme: 'personalizado' }));
+      const stored = savePhoto(dataUrl);
+      setAiMessage(
+        stored
+          ? 'Fundo gerado e aplicado no cartão.'
+          : 'Fundo aplicado, mas não coube no armazenamento deste aparelho.',
+      );
+    } catch (error) {
+      if ((error as Error).name === 'AbortError') {
+        setAiMessage('Geração cancelada.');
+      } else {
+        setAiMessage(
+          error instanceof GeminiError ? error.message : 'Não foi possível gerar a imagem.',
+        );
+      }
+    } finally {
+      setAiBusy(false);
+      aiAbort.current = null;
+    }
+  }
+
+  function handleCancelGenerate() {
+    aiAbort.current?.abort();
+  }
+
+  function handleRemovePhoto() {
+    clearPhoto();
+    setPhoto(null);
+    setMessage('Imagem removida do cartão.');
+  }
+
   function handleReset() {
     if (!window.confirm('Apagar os dados preenchidos neste aparelho?')) return;
     clearState();
-    setSaved({ card: EMPTY_CARD, theme: DEFAULT_THEME });
+    clearPhoto();
+    setPhoto(null);
+    setSaved({
+      card: EMPTY_CARD,
+      theme: DEFAULT_THEME,
+      veil: DEFAULT_VEIL,
+      font: DEFAULT_FONT,
+      ink: null,
+    });
     setTouched(new Set());
     setMessage('Dados apagados deste aparelho.');
   }
@@ -383,7 +495,16 @@ export function App() {
 
           <section className="preview-column" aria-label="Prévia e estilo do cartão">
             <div className="preview-stage">
-              <CardPreview card={card} theme={theme} cardRef={cardRef} />
+              <CardPreview
+                card={card}
+                theme={theme}
+                photo={photo}
+                veil={veil}
+                palette={palette}
+                font={font}
+                ink={ink}
+                cardRef={cardRef}
+              />
               <div className={`check check--${serverCheck.state}`} role="status">
                 <span className="check__dot" aria-hidden="true" />
                 {checkLabel[serverCheck.state]}
@@ -393,7 +514,7 @@ export function App() {
             <div className="panel style-panel">
               <div className="style-panel__head">
                 <h3>Estilo do cartão</h3>
-                <span>Escolha a paleta</span>
+                <span>Paleta, imagem e fonte</span>
               </div>
               <div className="theme-picker" role="radiogroup" aria-label="Tema do cartão">
                 {THEMES.map((item) => (
@@ -405,7 +526,17 @@ export function App() {
                     className={`theme-option ${theme === item.id ? 'is-active' : ''}`}
                     onClick={() => setSaved((prev) => ({ ...prev, theme: item.id as ThemeId }))}
                   >
-                    <span className="theme-option__swatch" style={{ background: item.swatch }} aria-hidden="true" />
+                    <span
+                      className="theme-option__swatch"
+                      style={{
+                        background: item.swatch,
+                        backgroundImage:
+                          item.id === 'personalizado' && photo ? `url(${photo})` : undefined,
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center',
+                      }}
+                      aria-hidden="true"
+                    />
                     <span className="theme-option__text">
                       <strong>{item.label}</strong>
                       <span>{item.description}</span>
@@ -413,6 +544,137 @@ export function App() {
                   </button>
                 ))}
               </div>
+
+              <div className="text-panel">
+                <div className="photo-panel__head">
+                  <h4>Texto e logo</h4>
+                  <span>fonte e cor</span>
+                </div>
+                <div className="font-picker" role="radiogroup" aria-label="Fonte do cartão">
+                  {FONTS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={font === item.id}
+                      className={`font-option ${font === item.id ? 'is-active' : ''}`}
+                      style={{ fontFamily: item.stack }}
+                      onClick={() => setSaved((prev) => ({ ...prev, font: item.id }))}
+                    >
+                      <span className="font-option__sample">Aa</span>
+                      <span className="font-option__label" style={{ fontFamily: 'inherit' }}>
+                        {item.label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <div className="ink-row">
+                  <label className="ink-pick">
+                    <span>Cor do texto e do logo</span>
+                    <input
+                      type="color"
+                      value={ink ?? palette?.ink ?? '#f8fbff'}
+                      onChange={(e) =>
+                        setSaved((prev) => ({ ...prev, ink: e.target.value }))
+                      }
+                      aria-label="Cor do texto e do logo"
+                    />
+                  </label>
+                  <button
+                    className="btn btn--quiet btn--sm"
+                    type="button"
+                    disabled={!ink}
+                    onClick={() => setSaved((prev) => ({ ...prev, ink: null }))}
+                  >
+                    Automática
+                  </button>
+                </div>
+              </div>
+
+              <div className="photo-panel">
+                <div className="photo-panel__head">
+                  <h4>Sua imagem</h4>
+                  <span>{photo ? 'aplicada no fundo' : 'opcional, fica só aqui'}</span>
+                </div>
+                <div className="photo-panel__actions">
+                  <label className="btn btn--ghost btn--sm photo-pick">
+                    {photo ? 'Trocar imagem' : 'Escolher imagem'}
+                    <input type="file" accept="image/*" onChange={handlePhoto} />
+                  </label>
+                  {photo && (
+                    <button className="btn btn--quiet btn--sm" type="button" onClick={handleRemovePhoto}>
+                      Remover
+                    </button>
+                  )}
+                </div>
+                {photo && (
+                  <label className="photo-veil">
+                    <span>Véu para o texto aparecer</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={85}
+                      step={5}
+                      value={Math.round(veil * 100)}
+                      onChange={(e) =>
+                        setSaved((prev) => ({ ...prev, veil: Number(e.target.value) / 100 }))
+                      }
+                    />
+                    <span className="photo-veil__value">{Math.round(veil * 100)}%</span>
+                  </label>
+                )}
+              </div>
+            </div>
+
+            <div className="panel ai-panel">
+              <div className="style-panel__head">
+                <h3>Fundo com IA</h3>
+                <span>Gemini · sua ideia</span>
+              </div>
+              <label className="ai-field">
+                <span>Descreva o fundo</span>
+                <textarea
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  rows={3}
+                  maxLength={500}
+                  placeholder="Ex.: flores cor-de-rosa em aquarela, pétalas suaves, fundo claro"
+                />
+              </label>
+              <div className="ai-suggestions">
+                {PROMPT_EXAMPLES.map((example) => (
+                  <button
+                    key={example}
+                    type="button"
+                    className="ai-chip"
+                    onClick={() => setAiPrompt(example)}
+                  >
+                    {example.split(',')[0]}
+                  </button>
+                ))}
+              </div>
+              <div className="ai-actions">
+                <button
+                  className="btn btn--primary btn--sm"
+                  type="button"
+                  onClick={handleGenerate}
+                  disabled={aiBusy}
+                >
+                  {aiBusy ? 'Gerando imagem…' : 'Gerar fundo'}
+                </button>
+                {aiBusy && (
+                  <button className="btn btn--quiet btn--sm" type="button" onClick={handleCancelGenerate}>
+                    Cancelar
+                  </button>
+                )}
+              </div>
+              <p className="actions__message" role="status" aria-live="polite">
+                {aiMessage}
+              </p>
+              <p className="ai-note">
+                A imagem é criada pelo Gemini usando a chave configurada no servidor e contém marca
+                d’água SynthID. O texto do seu cartão não é enviado para a IA.
+              </p>
             </div>
 
             <div className="panel tips">
@@ -425,6 +687,10 @@ export function App() {
                 <li>
                   <strong>PNG em 3x:</strong> imagem nítida para tela de bloqueio ou impressão
                   pequena. O PDF sai em tamanho real de cartão.
+                </li>
+                <li>
+                  <strong>Sua foto de fundo:</strong> escolha uma imagem no painel de estilo. Ela é
+                  reduzida e salva só neste aparelho; use o véu para o texto continuar legível.
                 </li>
                 <li>
                   <strong>Instale o app:</strong> no Chrome ou Safari use “Adicionar à tela inicial”

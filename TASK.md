@@ -1,5 +1,5 @@
 # TASK: Meu Cartão SUS — webapp instalável de cartão personalizado
-> Created: 2026-12-14 | Updated: 2026-12-14 16:35
+> Created: 2026-12-14 | Updated: 2026-12-14 18:00
 
 ## Goal
 Criar um webapp instalável (PWA) com design elegante para montar um cartão do SUS
@@ -16,7 +16,12 @@ no GitHub e deploy no Render no fim.
 - [x] Testes, typecheck, build e smoke test no terminal
 - [x] TASK.md com evidências
 - [x] Push no repositório público do GitHub
-- [ ] Deploy no Render (bloqueado: sem credencial/API key do Render nesta máquina)
+- [x] Deploy no Render feito pelo próprio usuário (https://meu-cartao-sus.onrender.com/)
+- [x] Tema "Sua imagem": foto do usuário como fundo, paleta extraída da imagem
+- [x] Fonte e cor de texto/logo escolhidas pelo usuário
+- [x] Geração de fundo por IA (Gemini) via servidor, com `GEMINI_API_KEY`
+- [ ] Verificação visual em navegador (sem Chrome na máquina)
+- [ ] Chave do Gemini tem cota 0 para imagens: precisa ativar faturamento
 
 ## Log
 
@@ -36,29 +41,46 @@ no GitHub e deploy no Render no fim.
   - HTML servido referencia `assets/index-BFx_m1Kh.js` (mesmo hash do build).
 - Testes automatizados cobrem: CNS definitivo com sufixo `000`, caso de DV 10 com soma +2 e sufixo `001` (`100000000060018`), CNS provisório (7/8/9), rejeição de 16 dígitos/zeros/inicial 5, CPF, datas (futuro, 29/02 inválido, 1900+), normalização, 200/400/404/422 da API e headers de segurança.
 - GitHub: `gh repo create meu-cartao-sus --public --source=. --remote=origin --push` → `https://github.com/wendziin/meu-cartao-sus`, `* [new branch] HEAD -> main`, exit 0.
-- Verificação remota: `gh repo view --json visibility,url` → `"visibility":"PUBLIC"`; `git ls-remote --heads origin` → `d4428835a76f45dc44ca740d3eb3fac5f3a9aacb refs/heads/main` = `git rev-parse HEAD`, ou seja, commit local e remoto idênticos.
-- `command -v render` → vazio; `env | grep -i render` → nada; `ls ~/.config/render ~/.render` → nada. Sem credencial do Render para deploy por CLI/API.
+- Verificação remota: `gh repo view --json visibility,url` → `"visibility":"PUBLIC"`; `git ls-remote --heads origin` → `d4428835a76f45dc44ca740d3eb3fac5f3a9aacb refs/heads/main` = `git rev-parse HEAD`.
+- Usuário informou deploy feito e testado em https://meu-cartao-sus.onrender.com/.
+
+#### Tema personalizado, fonte/cor e IA (14/12, 17:00–18:00)
+- Novo tema `personalizado` em `src/lib/themes.ts` + `src/lib/palette.ts` (extrai cor de destaque e luminância da imagem em canvas 64×64 e escolhe texto claro/escuro).
+- `src/lib/fonts.ts`: 4 pilhas de fonte do próprio aparelho (clássica, serifada, manuscrita, mono), sem download.
+- `src/lib/storage.ts`: guarda `veil`, `font`, `ink` e a imagem em chave separada (`meu-cartao-sus:photo:v1`).
+- `src/lib/image.ts`: reduz qualquer imagem para 1600 px e JPEG 82% antes de salvar (foto de celular não estoura o localStorage).
+- `src/lib/gemini.ts` (cliente) + `server/gemini.ts` (servidor) + rota `POST /api/background` com rate limit de 6 por 10 min; chave lida de `GEMINI_API_KEY`/`gemini_api_key`/`GOOGLE_API_KEY`; CSP não precisou liberar domínio externo (o navegador só fala com o próprio servidor).
+- `server/index.ts` carrega `.env` local via `process.loadEnvFile` (produção usa env do Render).
+- `node node_modules/typescript/bin/tsc --noEmit` → sem saída, exit 0 (após ajustar imports de `DEFAULT_FONT`/`DEFAULT_THEME`).
+- `npm test` → `tests/validators.test.ts (28)` + `tests/api.test.ts (8)` → "Tests 36 passed (36)", exit 0 (novos casos: 503 sem chave, 400 para descrição curta).
+- `node node_modules/vite/bin/vite.js build` → "49 modules transformed", `dist/assets/index-*.css 20.04 kB`, "built in 3.69s", exit 0.
+- Smoke com `PORT=3103`: `GET /api/health` → 200; `GET /` veio do `dist/` com "Fundo com IA" no bundle (`grep -c` → 1).
+- `POST /api/background` com a chave do `.env` → `{"ok":false,"error":"Sua chave do Gemini não tem cota para gerar imagens (limite 0 no plano gratuito)..."}` HTTP 429 em 1,20 s.
+- Teste direto nos 4 modelos (`gemini-3.1-flash-image`, `gemini-nano-banana-2.1`, `gemini-2.5-flash-image`, `gemini-3.1-flash-lite-image`) → todos HTTP 429 em ~0,4 s; mensagem do Google: `generate_content_free_tier_input_token_count, limit: 0`.
+- Conclusão: chave válida (não dá 401), mas sem cota de imagens no plano gratuito.
 
 ## Unverified / Pending
-- **Interface visual**: NÃO conferida em navegador — não há Chrome disponível nesta máquina. Layout, responsividade e contraste foram implementados mas não vistos.
-- **Export PNG (`html-to-image`)**: não executado; depende de navegador.
-- **Instalação PWA / service worker**: não testados em dispositivo; manifest e SW válidos por inspeção, instalabilidade Lighthouse não medida.
-- **Deploy Render**: NÃO executado. Não há CLI, API key nem configuração do Render no ambiente do Termux; só é possível criar o serviço pela dashboard do Render (ou com `RENDER_API_KEY`, que não existe aqui).
-- Push GitHub: concluído e verificado (ver Log).
+- **Interface visual**: NÃO conferida em navegador — não há Chrome disponível nesta máquina. Tema personalizado, seleção de fonte/cor, véu e painel de IA implementados mas não vistos renderizados.
+- **Export PNG (`html-to-image`) com foto de fundo**: não executado; depende de navegador.
+- **Geração de fundo real (imagem voltando do Gemini)**: NÃO concluída — a API responde 429 por falta de cota na chave. O caminho de erro (429) foi verificado; o caminho de sucesso não.
+- **Instalação PWA / service worker**: não testados em dispositivo.
+- **Deploy atualizado**: `render.yaml` agora documenta `GEMINI_API_KEY`; a variável precisa ser cadastrada no painel do Render (o `.env` não vai para o repositório).
 
 ## Errors & Fixes
 | Error | Cause | Fix | Evidence |
 |-------|-------|-----|----------|
-| `vite: not found` / `bad interpreter: /usr/bin/env` | Termux não tem `/usr/bin/env`, quebra shebang dos binários do npm | scripts chamam os CLIs via `node node_modules/...` | `npm test`, `npm run build` e `npm start` rodando com exit 0 |
-| `TS2345` sex `string` vs união em `validateCard` | Schema Zod devolve `string` genérica | `validateCard` passou a aceitar `Partial<Record<CardField, string>>` e normaliza o sexo | `tsc --noEmit` exit 0 |
+| `vite: not found` / `bad interpreter: /usr/bin/env` | Termux não tem `/usr/bin/env`, quebra shebang dos binários do npm | scripts chamam os CLIs via `node node_modules/...` | `npm test`, `npm run build` e `npm start` com exit 0 |
+| `TS2345` sex `string` vs união em `validateCard` | Schema Zod devolve `string` genérica | `validateCard` aceita `Partial<Record<CardField, string>>` e normaliza o sexo | `tsc --noEmit` exit 0 |
 | `TS2769` em `app.listen(0, host, resolve)` | Callback do Express 5 recebe `Error \| undefined` | callback embrulhado em `() => resolve()` | `tsc --noEmit` exit 0, testes de API passando |
 | Asset inexistente devolvia `index.html` com 200 | Fallback SPA aplicado a qualquer GET | fallback só para caminho sem extensão; arquivo ausente → 404 | `curl /assets/nao-existe.js` → 404 |
-| `/tmp/vite-build.log` permission denied | Termux não permite escrita em `/tmp` | log gravado no diretório do projeto | build concluído, exit 0 |
-| Primeiro `npm run build` estourou 300 s | comando combinado (ícones + build + `file`) sem diagnóstico | etapas separadas; build real leva ~4 s | `built in 4.20s`, exit 0 |
+| `/tmp/vite-build.log` permission denied | Termux não permite escrita em `/tmp` | log no diretório do projeto | build concluído, exit 0 |
+| `POST /api/background` travava >180 s sem resposta | `req.on('close')` dispara ao terminar de ler o corpo e abortava a chamada antes de responder | escutar `res.on('close')` só se `!res.writableEnded` + timeout de 75 s → 504 | antes: curl sem resposta; depois: HTTP 429 em 1,20 s |
+| `TS2459 DEFAULT_THEME/DEFAULT_FONT não exportados` | App importava constantes de `storage` | importar de `themes.ts`/`fonts.ts` | `tsc --noEmit` exit 0 |
 
 ## Current State
-App completo, testado por terminal e publicado: 34 testes passando, typecheck limpo, build de
-produção em ~4 s, API e estáticos respondendo, PWA com manifest/SW/ícones, repositório público em
-https://github.com/wendziin/meu-cartao-sus. Falta somente o deploy no Render, que exige uma
-credencial do Render (ou o clique no link de Blueprint do README), e a verificação visual/PNG/PWA
-em navegador, impossível nesta máquina.
+App com três paletas fixas + tema **Sua imagem** (fundo, cores e fonte escolhidos), export PNG/PDF,
+validação CNS/CPF na API, PWA e geração de fundo por IA via servidor. Verificado por terminal:
+`tsc` exit 0, 36 testes passando, build exit 0, endpoints `/api/health`, `/api/validate`,
+`/api/background` respondendo (erro 429 correto por falta de cota na chave). Repositório público em
+https://github.com/wendziin/meu-cartao-sus. Não verificado: aparência em navegador, PNG com foto e
+uma geração de imagem bem-sucedida (a chave atual não tem cota para imagens).

@@ -1,5 +1,5 @@
 # TASK: Meu Cartão SUS — webapp instalável de cartão personalizado
-> Created: 2026-12-14 | Updated: 2026-12-14 18:35
+> Created: 2026-12-14 | Updated: 2026-12-15 01:20
 
 ## Goal
 Criar um webapp instalável (PWA) com design elegante para montar um cartão do SUS
@@ -22,10 +22,28 @@ no GitHub e deploy no Render no fim.
 - [x] Geração de fundo por IA (Gemini) via servidor, com `GEMINI_API_KEY`
 - [x] Tema "Cartão SUS" no modelo enviado: frente (faixa, logo, título) e verso (painel branco, dados, código de barras ITF)
 - [x] Cor personalizável da faixa/logo (`accent`) e dos textos (`ink`)
-- [ ] Verificação visual em navegador (sem Chrome na máquina)
+- [x] Layout refeito pelas 9 referências de `/storage/emulated/0/sus` (posições e cores medidas)
+- [x] Personalização total do tema oficial: arrastar na prévia, sliders de posição/tamanho, cores por elemento, textos editáveis, caixa de dados, zoom/cantos
+- [x] Exportar PNG da face atual e PNG com frente + verso juntos
+- [x] Verificação visual real com Chromium headless (Debian via proot): estático, arraste e download
+- [ ] Impressão/PDF com frente e verso na mesma folha (hoje imprime a face visível)
 - [ ] Chave do Gemini tem cota 0 para imagens: precisa ativar faturamento
 
 ## Log
+
+### 2026-12-15
+- Referências: 9 PNGs em `/storage/emulated/0/sus` (todos 2480×690; cartão 967×616, proporção 1,57). Medidas: faixa frente 7,4% da largura; faixa verso 12,3% da altura; painel branco 18,8%/16,2% com 62,4%×51,3%; logo frente em 10,8%/11,4%; título em 35,4%; pílula em 72,9%; avisos em 82,3%; logo verso em 76,5%/82,5%. Cores: faixa `#fdd200`, texto da faixa `#008000`, logo/título `#005baa`, avisos `#111827`.
+- `src/lib/layout.ts`: `OfficialLayout` com 35 campos (posições, escalas, tamanhos em cqw, cores, textos, zoom, raio), defaults medidos, `normalizeLayout` para o armazenamento e `DRAG_FIELDS`.
+- `src/components/LayoutPanel.tsx`: painel em 6 seções (`details`) com cores, sliders por elemento e textos editáveis; aparece só no tema Cartão SUS.
+- `src/components/CardPreview.tsx`: elementos do tema oficial posicionados por estilo inline (left/top em %), `SusLogo` com cor própria, `SusBarcode` usando `currentColor`, drag por `PointerEvent` (window listeners) quando `onMove` é passado; frente sem dados, verso com painel, selo, avisos e logo separados.
+- `src/styles.css`: bloco `.card--oficial` refeito (fundo listrado derivado da faixa, `.sus-drag`, `.export-stage` oculto para exportar as duas faces); `.sus-front__body` absoluto para posições relativas ao cartão inteiro.
+- `src/App.tsx`: estado `layout`, `moveLayout`/`updateLayout`, `Baixar as duas` (compõe frente+verso em canvas), duas instâncias ocultas (`frontRef`/`backRef`) usadas no download.
+- `node node_modules/typescript/bin/tsc --noEmit` → sem saída, exit 0.
+- `node node_modules/vitest/vitest.mjs run` → 4 arquivos, "Tests 49 passed (49)", exit 0 (7 de `card.test.tsx`, incluindo layout, cores, drag e barcode opcional).
+- `node node_modules/vite/bin/vite.js build` → `dist/assets/index-CtGrgUY3.js 269.71 kB │ gzip 83.97 kB`, `dist/assets/index-C_fuoKBP.css 26.26 kB`, exit 0.
+- Verificação visual: Debian via `proot-distro` + `chromium` headless (Termux não tem navegador). Render do `CardPreview` com 3 blocos (padrão, layout personalizado, com foto) → `.preview/render3.png` (1400×2200), conferido: logo e título alinhados, painel, selo, avisos, logo do verso, listras e layout personalizado aplicado.
+- App real aberto em Chromium (`PORT=3106`, CDP `:9222`), script `.preview/cdp-test.mjs`: face inicial `frente`; arraste sintético do logo → `style.left` de `10.8%` para `20.8%` e `top` de `11.4%` para `16.4%`, slider mostrando `20.8%`; clique em Verso → `aria-label` "Prévia do cartão do SUS — verso" e `1` painel no verso.
+- Download testado com gesto de usuário (CDP `userGesture: true` + `Browser.setDownloadBehavior`): `Browser.downloadWillBegin` → `Browser.downloadProgress` com `state: completed`, `/root/dl/cartao-sus-personalizado-frente-verso.png`, 787.988 bytes; cópia em `.preview/export.png` com `3917×1224` (frente + verso), conferida visualmente (logo na posição arrastada, frente e verso completos).
 
 ### 2026-12-14
 - `npm install --no-audit --no-fund` → "added 203 packages in 56s", exit 0 (esbuild postinstall bloqueado, irrelevante: binário `@esbuild/android-arm64` presente).
@@ -77,8 +95,9 @@ no GitHub e deploy no Render no fim.
 - Smoke com `PORT=3105 node node_modules/tsx/dist/cli.mjs server/index.ts`: `/api/health` → 200; `/` referencia `assets/index-Do9IZaFW.js` (mesmo hash do build); `grep -c "Cartão do Usuário"` no bundle → 1; `grep -c "Disque Saúde 136"` → 1; asset do bundle → 200.
 
 ## Unverified / Pending
-- **Interface visual**: NÃO conferida em navegador — não há Chrome disponível nesta máquina. Tema personalizado, seleção de fonte/cor, véu, painel de IA e o novo cartão frente/verso estão implementados mas não vistos renderizados; o HTML foi checado por teste de render (sem CSS aplicado), então proporções/legibilidade do verso não estão confirmadas.
-- **Impressão em tamanho real das duas faces**: cada face é exportada separadamente (PNG/imprimir usa a face visível); imprimir frente e verso na mesma folha não foi testado.
+- **Impressão/PDF frente e verso na mesma folha**: `Baixar as duas` gera o PNG com as duas faces (verificado); o `Imprimir / PDF` ainda imprime só a face visível.
+- **Uso em celular/tablet real**: o arraste e os downloads foram verificados em Chromium headless (desktop, 1400px); o toque em tela pequena não foi testado em aparelho.
+- **Temas antigos** (Oceano, Aurora, Meia-noite, Sua imagem): não recebem o layout editável; seguem com o visual anterior e só o tema "Sua imagem" tem cor de texto própria.
 - **Export PNG (`html-to-image`) com foto de fundo**: não executado; depende de navegador.
 - **Geração de fundo real (imagem voltando do Gemini)**: NÃO concluída — a API responde 429 por falta de cota na chave. O caminho de erro (429) foi verificado; o caminho de sucesso não.
 - **Instalação PWA / service worker**: não testados em dispositivo.
@@ -97,10 +116,12 @@ no GitHub e deploy no Render no fim.
 | `TS2459 DEFAULT_THEME/DEFAULT_FONT não exportados` | App importava constantes de `storage` | importar de `themes.ts`/`fonts.ts` | `tsc --noEmit` exit 0 |
 
 ## Current State
-App com o tema padrão **Cartão SUS** (frente e verso no modelo enviado, com faixa/logo/textos
-personalizáveis), três paletas fixas e o tema **Sua imagem** (fundo, cores e fonte escolhidos),
-export PNG/PDF, validação CNS/CPF na API, PWA e geração de fundo por IA via servidor. Verificado por
-terminal: `tsc` exit 0, 47 testes passando, build exit 0, `/api/health` 200 e `/api/background`
-respondendo (429 correto por falta de cota na chave). Repositório público em
-https://github.com/wendziin/meu-cartao-sus. Não verificado: aparência em navegador (sem Chrome),
-PNG com foto e uma geração de imagem bem-sucedida (a chave atual não tem cota para imagens).
+App com o tema padrão **Cartão SUS** refeito pelas 9 referências: frente (faixa lateral, logo SUS, título) e verso
+(faixa, painel branco de dados, selo Disque Saúde, 3 avisos, logo SUS), tudo editável — arrastar na prévia,
+sliders de posição/tamanho, cores por elemento, textos, caixa de dados (largura/altura/opacidade), zoom da imagem
+e cantos. Exporta PNG da face atual e PNG com frente + verso juntos. Temas fixos e "Sua imagem" mantidos,
+validação CNS/CPF na API, PWA e geração de fundo por IA via servidor. Verificado: `tsc` exit 0, 49 testes
+passando, build exit 0, render visual em Chromium headless, arraste (10,8%→20,8%), troca de face e download
+frente+verso (787.988 bytes, 3917×1224). Repositório público em https://github.com/wendziin/meu-cartao-sus.
+Não verificado: impressão/PDF das duas faces juntas, toque em aparelho real e geração de imagem pelo Gemini
+(a chave atual sem cota de imagens).

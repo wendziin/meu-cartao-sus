@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CardPreview } from '../src/components/CardPreview';
+import { DEFAULT_LAYOUT } from '../src/lib/layout';
 import { EMPTY_CARD } from '../shared/validators';
 
 const card = {
@@ -22,7 +23,9 @@ describe('cartão oficial do SUS', () => {
     expect(html).toContain('sus-front');
     expect(html).toContain('Cartão do Usuário');
     expect(html).toContain('Cartão Nacional de Saúde');
-    expect(html).toContain('Documento não oficial');
+    expect(html).toContain('sus-front__title');
+    expect(html).toContain('sus-logo__word');
+    expect(html).not.toContain('Maria da Silva');
     expect(html).not.toContain('card__inner');
   });
 
@@ -44,12 +47,50 @@ describe('cartão oficial do SUS', () => {
     expect(html).toContain('sus-barcode--empty');
   });
 
-  it('aplica as cores escolhidas na faixa, logo e textos', () => {
+  it('aplica cores, tamanhos e textos do layout editável', () => {
     const html = renderToStaticMarkup(
-      <CardPreview card={card} theme="oficial" accent="#0b7a45" ink="#123456" />,
+      <CardPreview
+        card={card}
+        theme="oficial"
+        face="verso"
+        layout={{
+          ...DEFAULT_LAYOUT,
+          stripColor: '#0b7a45',
+          stripInk: '#f5f5f5',
+          stripBackText: 'Saúde do Usuário',
+          badgeText: 'Disque 136',
+          badgeColor: '#123456',
+          legalColor: '#0f172a',
+          boxBg: '#fafafa',
+          boxOpacity: 0.9,
+        }}
+      />,
     );
-    expect(html).toContain('--card-accent:#0b7a45');
-    expect(html).toContain('--card-ink:#123456');
+    expect(html).toContain('background:#0b7a45');
+    expect(html).toContain('color:#f5f5f5');
+    expect(html).toContain('Saúde do Usuário');
+    expect(html).toContain('Disque 136');
+    expect(html).toContain('border-color:#123456');
+    expect(html).toContain('rgba(250, 250, 250, 0.9)');
+  });
+
+  it('permite arrastar os elementos quando há callback de movimento', () => {
+    const html = renderToStaticMarkup(
+      <CardPreview card={card} theme="oficial" onMove={() => undefined} />,
+    );
+    expect(html).toContain('sus-drag is-editable');
+  });
+
+  it('respeita o título e a exibição do código de barras', () => {
+    const html = renderToStaticMarkup(
+      <CardPreview
+        card={card}
+        theme="oficial"
+        face="verso"
+        layout={{ ...DEFAULT_LAYOUT, showBarcode: false }}
+      />,
+    );
+    expect(html).not.toContain('sus-barcode');
   });
 
   it('mantém o tema antigo disponível', () => {

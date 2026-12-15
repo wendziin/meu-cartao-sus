@@ -620,20 +620,19 @@ ul {
 /* ---------- Cartão SUS: frente e verso ---------- */
 .card--oficial {
   --card-veil-rgb: 250, 250, 255;
-  background: linear-gradient(135deg, #fde8f1 0%, #ffffff 46%, #f6c9dd 100%);
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--card-accent) 16%, #ffffff) 0%,
-    #ffffff 48%,
-    color-mix(in srgb, var(--card-accent) 34%, #ffffff) 100%
-  );
-  color: var(--card-ink, #2b3346);
-}
-
-/* faixa lateral e tarja do verso usam a cor escolhida */
-.card--oficial .sus-front__band,
-.card--oficial .sus-back__band {
-  background: var(--card-accent);
+  aspect-ratio: 1.57;
+  color: var(--sus-ink, #111827);
+  background:
+    repeating-linear-gradient(
+      112deg,
+      transparent 0 2.4%,
+      color-mix(in srgb, var(--sus-band, #fdd200) 26%, #ffffff) 2.4% 6.2%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--sus-band, #fdd200) 8%, #ffffff) 0%,
+      color-mix(in srgb, var(--sus-band, #fdd200) 24%, #ffffff) 100%
+    );
 }
 
 .card--oficial::before,
@@ -642,6 +641,7 @@ ul {
   display: none;
 }
 
+/* frente: faixa lateral, logo e título — sem dados pessoais */
 .sus-front {
   position: relative;
   z-index: 2;
@@ -651,9 +651,9 @@ ul {
 
 .sus-front__band {
   flex: none;
-  width: 9cqw;
-  background: var(--card-accent);
-  color: #fff;
+  width: 7.4cqw;
+  background: var(--sus-band);
+  color: var(--sus-band-ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -662,156 +662,114 @@ ul {
 .sus-front__band span {
   writing-mode: vertical-rl;
   transform: rotate(180deg);
-  font-size: 2.1cqw;
+  font-size: 2.45cqw;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.02em;
   white-space: nowrap;
 }
 
 .sus-front__body {
-  flex: 1;
-  min-width: 0;
-  padding: 5.2cqw 4.6cqw 4.6cqw 4.2cqw;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 2.2cqw;
+  position: absolute;
+  inset: 0;
 }
 
+/* logo: SUS + cruz + "Sistema Único de Saúde" (3 linhas) */
 .sus-logo {
   display: flex;
   align-items: center;
-  gap: 1.8cqw;
-  color: var(--card-accent);
+  gap: 1.4cqw;
+  color: var(--sus-brand);
+}
+
+.sus-logo__word {
+  font-size: 7.2cqw;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 0.9;
+  letter-spacing: -0.045em;
 }
 
 .sus-logo__cross {
   flex: none;
-  width: 9.2cqw;
-  height: 9.2cqw;
-  transform: skewX(-6deg);
+  width: 12.4cqw;
+  height: 12.4cqw;
 }
 
 .sus-logo__cross svg {
+  display: block;
   width: 100%;
   height: 100%;
 }
 
-.sus-logo__text {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4cqw;
-}
-
-.sus-logo__word {
-  font-size: 8.2cqw;
-  font-weight: 800;
-  font-style: italic;
-  line-height: 0.86;
-  letter-spacing: -0.02em;
-}
-
 .sus-logo__sub {
-  font-size: 1.55cqw;
+  margin-left: 0.3cqw;
+  font-size: 1.6cqw;
   font-weight: 700;
   line-height: 1.12;
+  letter-spacing: 0.01em;
 }
 
-.sus-front__titles {
-  display: flex;
-  flex-direction: column;
-  gap: 1.2cqw;
+.sus-front__title {
+  position: absolute;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
 }
 
-.sus-front__titles h2 {
-  margin: 0;
-  font-size: 4.3cqw;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.12;
-  color: var(--card-ink, #2b3346);
-}
-
-.sus-front__note {
-  font-size: 1.45cqw;
-  font-weight: 500;
-  opacity: 0.62;
-}
-
+/* verso: tarja, painel branco de dados, avisos e logo */
 .sus-back {
   position: relative;
   z-index: 2;
-  display: flex;
-  flex-direction: column;
   height: 100%;
 }
 
 .sus-back__band {
+  height: 7.9cqw;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 2cqw;
-  padding: 1.4cqw 4.2cqw;
-  background: var(--card-accent);
-  color: #fff;
+  justify-content: center;
+  background: var(--sus-band);
+  color: var(--sus-band-ink);
 }
 
 .sus-back__band strong {
-  font-size: 3.9cqw;
+  font-size: 3.55cqw;
   font-weight: 800;
-  letter-spacing: -0.01em;
-  line-height: 1.1;
-}
-
-.sus-band__mark {
-  display: flex;
-  align-items: center;
-  gap: 0.9cqw;
-}
-
-.sus-band__mark svg {
-  width: 4cqw;
-  height: 4cqw;
-}
-
-.sus-band__mark span {
-  font-size: 4.1cqw;
-  font-weight: 800;
-  font-style: italic;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.012em;
+  line-height: 1;
 }
 
 .sus-back__panel {
-  flex: 1;
-  min-height: 0;
-  margin: 2.2cqw 3.2cqw 2.6cqw;
-  padding: 2.6cqw 3cqw;
-  border-radius: 2.4cqw;
+  position: absolute;
+  padding: calc(var(--data-size, 3) * 0.7cqw) calc(var(--data-size, 3) * 0.85cqw);
   background: #fff;
   color: #111827;
   display: flex;
   flex-direction: column;
-  gap: 1.1cqw;
-  box-shadow: 0 1.2cqw 2.6cqw rgba(15, 23, 42, 0.16);
+  gap: calc(var(--data-size, 3) * 0.32cqw);
+  overflow: hidden;
+  box-shadow: 0 0.5cqw 1.6cqw rgba(15, 23, 42, 0.16);
 }
 
 .sus-back__label {
   display: block;
-  font-size: 1.35cqw;
+  font-size: calc(var(--data-size, 3) * 0.45cqw);
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
-  color: #6b7280;
+  color: inherit;
+  opacity: 0.55;
 }
 
 .sus-back__line {
   display: flex;
   flex-direction: column;
-  gap: 0.2cqw;
+  gap: 0.15cqw;
 }
 
 .sus-back__name {
-  font-size: 3.6cqw;
+  font-size: calc(var(--data-size, 3) * 1.05cqw);
   font-weight: 800;
   line-height: 1.05;
   text-transform: uppercase;
@@ -822,12 +780,17 @@ ul {
 
 .sus-back__row {
   display: flex;
-  gap: 3.4cqw;
+  gap: 2.4cqw;
 }
 
 .sus-back__row--two {
   display: grid;
   grid-template-columns: 1.4fr 1fr;
+}
+
+.sus-back__row--three {
+  display: grid;
+  grid-template-columns: 1fr 0.62fr 1.5fr;
 }
 
 .sus-back__row > div {
@@ -836,7 +799,7 @@ ul {
 
 .sus-back__value {
   display: block;
-  font-size: 1.95cqw;
+  font-size: calc(var(--data-size, 3) * 0.6cqw);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -844,65 +807,115 @@ ul {
 }
 
 .sus-back__cns {
-  margin-top: 0.3cqw;
+  margin-top: auto;
 }
 
 .sus-back__cns-number {
   display: block;
-  font-size: 4.1cqw;
+  font-size: calc(var(--data-size, 3) * 1.05cqw);
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.13em;
   line-height: 1.05;
   white-space: nowrap;
 }
 
 .sus-barcode {
   display: block;
-  width: 68%;
-  height: 4.4cqw;
-  margin-top: 0.5cqw;
+  width: 62%;
+  height: calc(var(--data-size, 3) * 1.08cqw);
+  margin-top: 0.3cqw;
+  color: inherit;
 }
 
 .sus-barcode--empty {
-  height: 3.6cqw;
-  width: 62%;
-  margin-top: 0.5cqw;
+  height: 3.1cqw;
+  width: 52%;
+  margin-top: 0.45cqw;
   background: repeating-linear-gradient(90deg, #111827 0 2px, transparent 2px 6px);
   opacity: 0.22;
 }
 
-.sus-back__foot {
-  margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.8cqw;
-}
-
 .sus-back__pill {
-  align-self: flex-start;
-  padding: 0.35cqw 1.5cqw;
-  border: 1px solid #111827;
+  position: absolute;
+  padding: 0.3cqw 1.7cqw;
+  border: 0.24cqw solid currentColor;
   border-radius: 999px;
-  font-size: 1.25cqw;
   font-weight: 700;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.05em;
+  line-height: 1.55;
+  white-space: nowrap;
   text-transform: uppercase;
 }
 
 .sus-back__legal {
+  position: absolute;
   margin: 0;
-  font-size: 1.2cqw;
-  line-height: 1.28;
-  color: #374151;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35cqw;
+  text-align: center;
+  line-height: 1.25;
 }
 
 .sus-back__legal strong {
   text-transform: uppercase;
-  color: #111827;
+  font-weight: 800;
+}
+
+.sus-back__brand {
+  position: absolute;
+  transform-origin: top left;
+}
+
+.sus-logo--compact {
+  gap: 0.9cqw;
+}
+
+.sus-logo--compact .sus-logo__word {
+  font-size: 5.4cqw;
+}
+
+.sus-logo--compact .sus-logo__cross {
+  width: 8.4cqw;
+  height: 8.4cqw;
 }
 
 .card--oficial .is-empty {
   opacity: 0.4;
+}
+
+/* elementos que podem ser arrastados na prévia */
+.sus-drag {
+  position: absolute;
+}
+
+.sus-drag.is-editable {
+  cursor: grab;
+  touch-action: none;
+}
+
+.sus-drag.is-editable:hover {
+  outline: 1.5px dashed rgba(37, 99, 235, 0.85);
+  outline-offset: 4px;
+}
+
+.sus-drag.is-editable:active {
+  cursor: grabbing;
+  outline: 2px solid #2563eb;
+  outline-offset: 4px;
+}
+
+/* faces ocultas usadas para exportar frente e verso */
+.export-stage {
+  position: fixed;
+  left: -12000px;
+  top: 0;
+  width: 640px;
+  pointer-events: none;
+}
+
+.export-stage .card {
+  width: 100%;
 }
 
 /* ---------- cor escolhida para textos e logo ---------- */
@@ -1730,6 +1743,128 @@ ul {
 }
 
 /* ---------- impressão: só o cartão, em tamanho real ---------- */
+/* ---------- painel de layout do cartão ---------- */
+.layout-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.layout-section {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(9, 14, 28, 0.45);
+  overflow: hidden;
+}
+
+.layout-section summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 13px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.layout-section summary::-webkit-details-marker {
+  display: none;
+}
+
+.layout-section summary::after {
+  content: '+';
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.layout-section[open] summary::after {
+  content: '–';
+}
+
+.layout-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+  padding: 4px 13px 14px;
+}
+
+.layout-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.layout-field--wide {
+  grid-column: 1 / -1;
+}
+
+.layout-field input[type='text'] {
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(2, 6, 23, 0.5);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.layout-range {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.layout-range em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.layout-range input {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.layout-color {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.layout-color input[type='color'] {
+  width: 44px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.layout-check {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.layout-check input {
+  accent-color: var(--accent);
+}
+
 @media print {
   @page {
     size: A4;

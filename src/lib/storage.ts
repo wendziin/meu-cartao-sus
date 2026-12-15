@@ -1,5 +1,6 @@
 import { EMPTY_CARD, type CardData } from '../../shared/validators';
 import { DEFAULT_FONT, type FontId } from './fonts';
+import { DEFAULT_LAYOUT, normalizeLayout, type OfficialLayout } from './layout';
 import { DEFAULT_THEME, type CardFace, type ThemeId } from './themes';
 
 const KEY = 'meu-cartao-sus:v1';
@@ -17,10 +18,10 @@ export interface SavedState {
   /** opacidade da camada de véu sobre a imagem escolhida (0–0.85) */
   veil: number;
   font: FontId;
-  /** cor escolhida para textos; null = automática (tema ou imagem) */
+  /** cor escolhida para textos do tema "Sua imagem"; null = automática */
   ink: string | null;
-  /** cor escolhida para a faixa e o logo do SUS; null = automática (imagem ou padrão) */
-  accent: string | null;
+  /** posições, tamanhos, cores e textos editáveis do cartão oficial */
+  layout: OfficialLayout;
 }
 
 export function loadState(): SavedState {
@@ -32,7 +33,7 @@ export function loadState(): SavedState {
     veil: DEFAULT_VEIL,
     font: DEFAULT_FONT,
     ink: null,
-    accent: null,
+    layout: DEFAULT_LAYOUT,
   };
   if (typeof localStorage === 'undefined') return fallback;
   try {
@@ -49,7 +50,7 @@ export function loadState(): SavedState {
       veil,
       font: (parsed.font as FontId) ?? DEFAULT_FONT,
       ink: typeof parsed.ink === 'string' ? parsed.ink : null,
-      accent: typeof parsed.accent === 'string' ? parsed.accent : null,
+      layout: normalizeLayout(parsed.layout),
     };
   } catch {
     return fallback;

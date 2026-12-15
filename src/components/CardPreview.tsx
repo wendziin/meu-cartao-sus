@@ -1,10 +1,18 @@
-import type { CSSProperties, Ref } from 'react';
+import { type CSSProperties, type PointerEvent as ReactPointerEvent, type Ref } from 'react';
 import { formatBirthDate, formatCpfDisplay, formatCns } from '../../shared/validators';
 import type { CardData } from '../../shared/validators';
 import { itfBars } from '../../shared/barcode';
 import { fontStack, type FontId } from '../lib/fonts';
+import {
+  DEFAULT_LAYOUT,
+  DRAG_FIELDS,
+  clamp,
+  hexToRgba,
+  type DragKey,
+  type OfficialLayout,
+} from '../lib/layout';
 import { FALLBACK_PALETTE, type ImagePalette } from '../lib/palette';
-import { OFFICIAL_ACCENT, OFFICIAL_INK, type CardFace, type ThemeId } from '../lib/themes';
+import type { CardFace, ThemeId } from '../lib/themes';
 
 interface CardPreviewProps {
   card: CardData;
@@ -15,32 +23,46 @@ interface CardPreviewProps {
   palette?: ImagePalette | null;
   font?: FontId;
   ink?: string | null;
-  accent?: string | null;
+  layout?: OfficialLayout;
+  onMove?: (key: DragKey, x: number, y: number) => void;
   cardRef?: Ref<HTMLElement>;
 }
 
 function SusCross({ className }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 48 48" role="presentation" aria-hidden="true">
-      <path d="M18 0h12v18h18v12H30v18H18V30H0V18h18z" fill="currentColor" />
+    <svg className={className} viewBox="0 0 100 100" role="presentation" aria-hidden="true">
+      <path d="M34 0h32v34h34v32H66v34H34V66H0V34h34z" fill="currentColor" />
     </svg>
   );
 }
 
-function SusLogo({ compact = false }: { compact?: boolean }) {
+function SusLogo({
+  compact = false,
+  color,
+  sub = true,
+}: {
+  compact?: boolean;
+  color?: string;
+  sub?: boolean;
+}) {
   return (
-    <div className={`sus-logo${compact ? ' sus-logo--compact' : ''}`}>
+    <div
+      className={`sus-logo${compact ? ' sus-logo--compact' : ''}`}
+      style={color ? { color } : undefined}
+    >
+      <strong className="sus-logo__word">SUS</strong>
       <span className="sus-logo__cross">
         <SusCross />
       </span>
-      <span className="sus-logo__text">
-        <strong className="sus-logo__word">SUS</strong>
+      {!compact && sub && (
         <span className="sus-logo__sub">
-          Sistema Único
+          Sistema
+          <br />
+          Único
           <br />
           de Saúde
         </span>
-      </span>
+      )}
     </div>
   );
 }
@@ -57,7 +79,7 @@ function SusBarcode({ digits }: { digits: string }) {
       aria-hidden="true"
     >
       {bars.map((bar) => (
-        <rect key={bar.x} x={bar.x} y={0} width={bar.width} height={48} fill="#111827" />
+        <rect key={bar.x} x={bar.x} y={0} width={bar.width} height={48} fill="currentColor" />
       ))}
     </svg>
   );
@@ -72,7 +94,8 @@ export function CardPreview({
   palette,
   font,
   ink,
-  accent,
+  layout,
+  onMove,
   cardRef,
 }: CardPreviewProps) {
   const name = card.fullName || 'Seu nome completo';
@@ -87,8 +110,7 @@ export function CardPreview({
   const custom = theme === 'personalizado';
   const active = custom ? (palette ?? FALLBACK_PALETTE) : null;
   const customInk = ink ?? active?.ink ?? null;
-  const officialInk = ink ?? palette?.ink ?? OFFICIAL_INK;
-  const officialAccent = accent ?? palette?.accent ?? OFFICIAL_ACCENT;
+  const L = layout ?? DEFAULT_LAYOUT;
 
   const className = [
     'card',
@@ -103,26 +125,48 @@ export function CardPreview({
   const style = {
     ...(custom && active
       ? {
-          '--card-accent': accent ?? active.accent,
+          '--card-accent': active.accent,
           '--card-accent-soft': active.soft,
           '--card-veil-rgb': photo ? active.veilRgb : '120, 130, 148',
         }
       : {}),
-    ...(official
-      ? {
-          '--card-accent': officialAccent,
-          '--card-accent-soft': palette?.soft ?? 'rgba(224, 35, 111, 0.16)',
-          '--card-ink': officialInk,
-          '--card-veil-rgb': photo ? (palette?.veilRgb ?? '250, 250, 255') : '250, 250, 255',
-        }
-      : {}),
+    ...(official ? { '--card-veil-rgb': photo ? (palette?.veilRgb ?? '250, 250, 255') : '250, 250, 255' } : {}),
     ...(customInk && !official ? { '--card-ink': customInk } : {}),
     ...(font ? { '--card-font': fontStack(font) } : {}),
+    ...(official ? { borderRadius: `${L.radius}px` } : {}),
   } as CSSProperties;
+
+  const dragClass = `sus-drag${onMove ? ' is-editable' : ''}`;
+
+  function startDrag(event: ReactPointerEvent<HTMLElement>, key: DragKey) {
+    if (!onMove) return;
+    const cardEl = event.currentTarget.closest('.card');
+    if (!cardEl) return;
+    const rect = cardEl.getBoundingClientRect();
+    const [xKey, yKey] = DRAG_FIELDS[key];
+    const startX = Number(L[xKey]);
+    const startY = Number(L[yKey]);
+    const originX = event.clientX;
+    const originY = event.clientY;
+    event.preventDefault();
+
+    const move = (ev: PointerEvent) => {
+      const x = clamp(startX + ((ev.clientX - originX) / rect.width) * 100, 0, 88);
+      const y = clamp(startY + ((ev.clientY - originY) / rect.height) * 100, 0, 88);
+      onMove(key, Math.round(x * 10) / 10, Math.round(y * 10) / 10);
+    };
+    const stop = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+  }
 
   if (official) {
     const back = face === 'verso';
-    const officialVeil = back ? Math.max(veil, 0.55) : veil;
     return (
       <article
         className={className}
@@ -132,25 +176,44 @@ export function CardPreview({
       >
         {photo && (
           <div className="card__photo" aria-hidden="true">
-            <div className="card__photo-img" style={{ backgroundImage: `url(${photo})` }} />
+            <div
+              className="card__photo-img"
+              style={{
+                backgroundImage: `url(${photo})`,
+                transform: `scale(${L.bgZoom / 100})`,
+              }}
+            />
             <div
               className="card__veil"
-              style={{ backgroundColor: `rgba(var(--card-veil-rgb), ${officialVeil})` }}
+              style={{ backgroundColor: `rgba(var(--card-veil-rgb), ${veil})` }}
             />
           </div>
         )}
 
         {back ? (
           <div className="sus-back">
-            <div className="sus-back__band">
-              <strong>Sistema Único de Saúde</strong>
-              <span className="sus-band__mark">
-                <SusCross />
-                <span>SUS</span>
-              </span>
+            <div
+              className="sus-back__band"
+              style={{ background: L.stripColor, color: L.stripInk }}
+            >
+              <strong style={{ fontSize: `${L.stripBackSize}cqw` }}>{L.stripBackText}</strong>
             </div>
 
-            <div className="sus-back__panel">
+            <div
+              className={`${dragClass} sus-back__panel`}
+              onPointerDown={(event) => startDrag(event, 'box')}
+              style={
+                {
+                  left: `${L.boxX}%`,
+                  top: `${L.boxY}%`,
+                  width: `${L.boxW}%`,
+                  height: `${L.boxH}%`,
+                  background: hexToRgba(L.boxBg, L.boxOpacity),
+                  color: L.dataColor,
+                  '--data-size': L.dataSize,
+                } as CSSProperties
+              }
+            >
               <div className="sus-back__line">
                 <span className="sus-back__label">Nome do beneficiário</span>
                 <strong className={`sus-back__name${card.fullName ? '' : ' is-empty'}`}>
@@ -171,7 +234,7 @@ export function CardPreview({
                 </div>
               </div>
 
-              <div className="sus-back__row">
+              <div className="sus-back__row sus-back__row--three">
                 <div>
                   <span className="sus-back__label">Data de nasc.</span>
                   <span className={`sus-back__value${card.birthDate ? '' : ' is-empty'}`}>
@@ -189,30 +252,85 @@ export function CardPreview({
               </div>
 
               <div className="sus-back__cns">
+                <span className="sus-back__label">CNS</span>
                 <span className={`sus-back__cns-number${card.cns ? '' : ' is-empty'}`}>{cns}</span>
-                <SusBarcode digits={card.cns} />
+                {L.showBarcode && <SusBarcode digits={card.cns} />}
               </div>
+            </div>
 
-              <div className="sus-back__foot">
-                <span className="sus-back__pill">Disque Saúde 136</span>
-                <p className="sus-back__legal">
-                  Este cartão é de uso pessoal e intransferível; em caso de roubo ou perda,
-                  comunicar ao Disque Saúde.{' '}
-                  <strong>Válido em todo território nacional.</strong>
-                </p>
-              </div>
+            <span
+              className={`${dragClass} sus-back__pill`}
+              onPointerDown={(event) => startDrag(event, 'badge')}
+              style={{
+                left: `${L.badgeX}%`,
+                top: `${L.badgeY}%`,
+                fontSize: `${L.badgeSize}cqw`,
+                color: L.badgeColor,
+                borderColor: L.badgeColor,
+              }}
+            >
+              {L.badgeText}
+            </span>
+
+            <p
+              className={`${dragClass} sus-back__legal`}
+              onPointerDown={(event) => startDrag(event, 'legal')}
+              style={{
+                left: `${L.legalX}%`,
+                top: `${L.legalY}%`,
+                width: `${L.legalW}%`,
+                fontSize: `${L.legalSize}cqw`,
+                color: L.legalColor,
+              }}
+            >
+              <span>{L.legalLines[0]}</span>
+              <span>{L.legalLines[1]}</span>
+              <strong>{L.legalLines[2]}</strong>
+            </p>
+
+            <div
+              className={`${dragClass} sus-back__brand`}
+              onPointerDown={(event) => startDrag(event, 'backLogo')}
+              style={{
+                left: `${L.backLogoX}%`,
+                top: `${L.backLogoY}%`,
+                transform: `scale(${L.backLogoScale})`,
+              }}
+            >
+              <SusLogo compact color={L.backLogoColor} />
             </div>
           </div>
         ) : (
           <div className="sus-front">
-            <div className="sus-front__band">
-              <span>Cartão do Usuário</span>
+            <div
+              className="sus-front__band"
+              style={{ background: L.stripColor, color: L.stripInk }}
+            >
+              <span style={{ fontSize: `${L.stripFrontSize}cqw` }}>{L.stripFrontText}</span>
             </div>
             <div className="sus-front__body">
-              <SusLogo />
-              <div className="sus-front__titles">
-                <h2>Cartão Nacional de Saúde</h2>
-                <span className="sus-front__note">*Documento não oficial</span>
+              <div
+                className={dragClass}
+                onPointerDown={(event) => startDrag(event, 'frontLogo')}
+                style={{
+                  left: `${L.frontLogoX}%`,
+                  top: `${L.frontLogoY}%`,
+                  transform: `scale(${L.frontLogoScale})`,
+                }}
+              >
+                <SusLogo color={L.frontLogoColor} sub={L.frontLogoSub} />
+              </div>
+              <div
+                className={`${dragClass} sus-front__title`}
+                onPointerDown={(event) => startDrag(event, 'frontTitle')}
+                style={{
+                  left: `${L.frontTitleX}%`,
+                  top: `${L.frontTitleY}%`,
+                  fontSize: `${L.frontTitleSize}cqw`,
+                  color: L.frontTitleColor,
+                }}
+              >
+                {L.frontTitleText}
               </div>
             </div>
           </div>

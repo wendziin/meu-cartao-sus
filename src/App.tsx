@@ -9,6 +9,7 @@ import {
 } from '../shared/validators';
 import { CardPreview } from './components/CardPreview';
 import { Field } from './components/Field';
+import { LayoutPanel } from './components/LayoutPanel';
 import { GeminiError, PROMPT_EXAMPLES, generateBackground } from './lib/gemini';
 import { downscaleDataUrl, downscaleImage } from './lib/image';
 import {
@@ -21,8 +22,14 @@ import {
   saveState,
 } from './lib/storage';
 import { DEFAULT_FONT, FONTS } from './lib/fonts';
+import {
+  DEFAULT_LAYOUT,
+  DRAG_FIELDS,
+  type DragKey,
+  type OfficialLayout,
+} from './lib/layout';
 import { paletteFromImage, type ImagePalette } from './lib/palette';
-import { DEFAULT_THEME, OFFICIAL_ACCENT, THEMES, type CardFace, type ThemeId } from './lib/themes';
+import { DEFAULT_THEME, THEMES, type CardFace, type ThemeId } from './lib/themes';
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -56,6 +63,15 @@ function slugify(value: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('imagem'));
+    image.src = src;
+  });
+}
+
 export function App() {
   const [saved, setSaved] = useState(() => loadState());
   const [touched, setTouched] = useState<Set<keyof CardData>>(() => new Set());
@@ -70,8 +86,10 @@ export function App() {
   const [aiMessage, setAiMessage] = useState('');
   const aiAbort = useRef<AbortController | null>(null);
   const cardRef = useRef<HTMLElement>(null);
+  const frontRef = useRef<HTMLElement>(null);
+  const backRef = useRef<HTMLElement>(null);
 
-  const { card, theme, face, veil, font, ink, accent } = saved;
+  const { card, theme, face, veil, font, ink, layout } = saved;
   const validation = useMemo(() => validateCard(card), [card]);
   const errorCount = Object.keys(validation.errors).length;
   const filledCount = (Object.keys(fieldIds) as (keyof CardData)[]).filter((key) =>
@@ -152,18 +170,61 @@ export function App() {
 
   const errorFor = (key: keyof CardData) => (touched.has(key) ? validation.errors[key] : undefined);
 
-  async function downloadPng() {
-    if (!cardRef.current || busy) return;
+  function updateLayout(patch: Partial<OfficialLayout>) {
+    setSaved((prev) => ({ ...prev, layout: { ...prev.layout, ...patch } }));
+  }
+
+  function moveLayout(key: DragKey, x: number, y: number) {
+    const [xKey, yKey] = DRAG_FIELDS[key];
+    const patch: Record<string, number> = {};
+    patch[xKey as string] = x;
+    patch[yKey as string] = y;
+    setSaved((prev) => ({ ...prev, layout: { ...prev.layout, ...patch } }));
+  }
+
+  function downloadUrl(url: string, filename: string) {
+    const link = document.createElement('a');
+    link.download = filename;
+    link.href = url;
+    link.click();
+  }
+
+  async function exportFace(side: CardFace): Promise<string | null> {
+    const target = side === 'frente' ? frontRef.current : backRef.current;
+    if (!target) return null;
+    const { toPng } = await import('html-to-image');
+    return toPng(target, { pixelRatio: 3, cacheBust: true });
+  }
+
+  async function downloadPng(mode: 'face' | 'both') {
+    if (busy) return;
     setBusy(true);
     setMessage('');
+    const base = `cartao-sus-${slugify(card.fullName) || 'personalizado'}`;
     try {
-      const { toPng } = await import('html-to-image');
-      const dataUrl = await toPng(cardRef.current, { pixelRatio: 3, cacheBust: true });
-      const link = document.createElement('a');
-      link.download = `cartao-sus-${slugify(card.fullName) || 'personalizado'}.png`;
-      link.href = dataUrl;
-      link.click();
-      setMessage('PNG gerado em alta resolução. Confira a pasta de downloads.');
+      if (mode === 'face') {
+        const dataUrl = await exportFace(face);
+        if (!dataUrl) throw new Error('sem cartão');
+        downloadUrl(dataUrl, `${base}-${face}.png`);
+        setMessage('PNG gerado em alta resolução. Confira a pasta de downloads.');
+        return;
+      }
+
+      const [frontUrl, backUrl] = await Promise.all([exportFace('frente'), exportFace('verso')]);
+      if (!frontUrl || !backUrl) throw new Error('sem cartão');
+      const [frontImg, backImg] = await Promise.all([loadImage(frontUrl), loadImage(backUrl)]);
+      const gap = Math.round(frontImg.width * 0.04);
+      const canvas = document.createElement('canvas');
+      canvas.width = frontImg.width + backImg.width + gap;
+      canvas.height = Math.max(frontImg.height, backImg.height);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('sem canvas');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(frontImg, 0, 0);
+      ctx.drawImage(backImg, frontImg.width + gap, 0);
+      downloadUrl(canvas.toDataURL('image/png'), `${base}-frente-verso.png`);
+      setMessage('PNG com frente e verso baixado.');
     } catch {
       setMessage('Não foi possível gerar o PNG neste navegador. Use "Imprimir / PDF".');
     } finally {
@@ -180,7 +241,7 @@ export function App() {
       document.getElementById(fieldIds[keys[0]])?.focus();
       return;
     }
-    await downloadPng();
+    await downloadPng('face');
   }
 
   async function handlePhoto(event: ChangeEvent<HTMLInputElement>) {
@@ -264,7 +325,7 @@ export function App() {
       veil: DEFAULT_VEIL,
       font: DEFAULT_FONT,
       ink: null,
-      accent: null,
+      layout: { ...DEFAULT_LAYOUT, legalLines: [...DEFAULT_LAYOUT.legalLines] as [string, string, string] },
     });
     setTouched(new Set());
     setMessage('Dados apagados deste aparelho.');
@@ -483,6 +544,9 @@ export function App() {
                 <button className="btn btn--primary" type="submit" disabled={busy}>
                   {busy ? 'Gerando PNG…' : 'Baixar PNG'}
                 </button>
+                <button className="btn btn--ghost" type="button" onClick={() => downloadPng('both')} disabled={busy}>
+                  Baixar as duas
+                </button>
                 <button className="btn btn--ghost" type="button" onClick={() => window.print()}>
                   Imprimir / PDF
                 </button>
@@ -507,7 +571,8 @@ export function App() {
                 palette={palette}
                 font={font}
                 ink={ink}
-                accent={accent}
+                layout={layout}
+                onMove={moveLayout}
                 cardRef={cardRef}
               />
               <div className={`check check--${serverCheck.state}`} role="status">
@@ -571,8 +636,10 @@ export function App() {
 
               <div className="text-panel">
                 <div className="photo-panel__head">
-                  <h4>Texto e logo</h4>
-                  <span>fonte e cor</span>
+                  <h4>{theme === 'oficial' ? 'Texto, cores e layout' : 'Texto e fonte'}</h4>
+                  <span>
+                    {theme === 'oficial' ? 'arraste os elementos na prévia' : 'fonte e cor'}
+                  </span>
                 </div>
                 <div className="font-picker" role="radiogroup" aria-label="Fonte do cartão">
                   {FONTS.map((item) => (
@@ -592,48 +659,30 @@ export function App() {
                     </button>
                   ))}
                 </div>
-                <div className="ink-row">
-                  <label className="ink-pick">
-                    <span>Cor da faixa e do logo</span>
-                    <input
-                      type="color"
-                      value={accent ?? palette?.accent ?? OFFICIAL_ACCENT}
-                      onChange={(e) =>
-                        setSaved((prev) => ({ ...prev, accent: e.target.value }))
-                      }
-                      aria-label="Cor da faixa e do logo"
-                    />
-                  </label>
-                  <button
-                    className="btn btn--quiet btn--sm"
-                    type="button"
-                    disabled={!accent}
-                    onClick={() => setSaved((prev) => ({ ...prev, accent: null }))}
-                  >
-                    Automática
-                  </button>
-                </div>
-                <div className="ink-row">
-                  <label className="ink-pick">
-                    <span>Cor dos textos</span>
-                    <input
-                      type="color"
-                      value={ink ?? palette?.ink ?? '#f8fbff'}
-                      onChange={(e) =>
-                        setSaved((prev) => ({ ...prev, ink: e.target.value }))
-                      }
-                      aria-label="Cor dos textos"
-                    />
-                  </label>
-                  <button
-                    className="btn btn--quiet btn--sm"
-                    type="button"
-                    disabled={!ink}
-                    onClick={() => setSaved((prev) => ({ ...prev, ink: null }))}
-                  >
-                    Automática
-                  </button>
-                </div>
+                {theme !== 'oficial' && (
+                  <div className="ink-row">
+                    <label className="ink-pick">
+                      <span>Cor dos textos</span>
+                      <input
+                        type="color"
+                        value={ink ?? palette?.ink ?? '#f8fbff'}
+                        onChange={(e) =>
+                          setSaved((prev) => ({ ...prev, ink: e.target.value }))
+                        }
+                        aria-label="Cor dos textos"
+                      />
+                    </label>
+                    <button
+                      className="btn btn--quiet btn--sm"
+                      type="button"
+                      disabled={!ink}
+                      onClick={() => setSaved((prev) => ({ ...prev, ink: null }))}
+                    >
+                      Automática
+                    </button>
+                  </div>
+                )}
+                {theme === 'oficial' && <LayoutPanel layout={layout} onChange={updateLayout} />}
               </div>
 
               <div className="photo-panel">
@@ -730,6 +779,10 @@ export function App() {
                   seção “Meu cartão”.
                 </li>
                 <li>
+                  <strong>Monte do seu jeito:</strong> arraste o logo, o título, a caixa de dados e
+                  os avisos na prévia; ajuste tamanhos, cores e textos no painel.
+                </li>
+                <li>
                   <strong>PNG em 3x:</strong> imagem nítida para tela de bloqueio ou impressão
                   pequena. O PDF sai em tamanho real de cartão.
                 </li>
@@ -755,6 +808,33 @@ export function App() {
           </p>
           <p className="foot__meta">Feito com React, Express e PWA · sem cadastro · sem anúncios</p>
         </footer>
+
+        <div className="export-stage" aria-hidden="true">
+          <CardPreview
+            card={card}
+            theme={theme}
+            face="frente"
+            photo={photo}
+            veil={veil}
+            palette={palette}
+            font={font}
+            ink={ink}
+            layout={layout}
+            cardRef={frontRef}
+          />
+          <CardPreview
+            card={card}
+            theme={theme}
+            face="verso"
+            photo={photo}
+            veil={veil}
+            palette={palette}
+            font={font}
+            ink={ink}
+            layout={layout}
+            cardRef={backRef}
+          />
+        </div>
       </div>
     </>
   );
